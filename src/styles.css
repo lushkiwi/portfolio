@@ -14,6 +14,10 @@ body {
   background: #060608;
   font-family: var(--ui-font);
   -webkit-font-smoothing: antialiased;
+  /* one finger scrolls inside the apps; pinching is handled by the camera */
+  touch-action: pan-x pan-y;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
 }
 #stage {
   position: fixed;
@@ -61,9 +65,13 @@ body {
   font-weight: 700;
   letter-spacing: 0.04em;
   color: rgba(255, 255, 255, 0.5);
+  /* on a phone the console can reach down behind the hint */
+  text-shadow: 0 0 6px #000, 0 0 14px #000;
   transition: opacity 0.4s ease;
 }
-.hint.hidden {
+.hint.hidden,
+/* zoomed in, the hint would sit on top of the console */
+#hud.zoomed .hint {
   opacity: 0;
 }
 .hint.pulse {
@@ -83,16 +91,18 @@ body {
   font-size: 12.5px;
   font-weight: 800;
   letter-spacing: 0.03em;
-  color: rgba(255, 255, 255, 0.72);
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.8);
+  background: rgba(22, 22, 28, 0.78);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 999px;
   padding: 7px 14px;
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
 .hud-btn:hover {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(60, 60, 70, 0.85);
   color: #fff;
 }
 .hud-btn:focus-visible {
@@ -101,6 +111,66 @@ body {
 }
 .hud-btn[hidden] {
   display: none;
+}
+/* zoom: out, reset (shows the current zoom), in */
+.zoom {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  left: max(14px, env(safe-area-inset-left));
+  display: flex;
+  pointer-events: auto;
+  background: rgba(22, 22, 28, 0.78);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  overflow: hidden;
+  touch-action: manipulation;
+}
+.zoom button {
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.8);
+  background: none;
+  border: 0;
+  min-width: 34px;
+  height: 32px;
+  padding: 0 8px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.zoom #zoom-out,
+.zoom #zoom-in {
+  font-size: 17px;
+}
+.zoom #zoom-reset {
+  min-width: 52px;
+  border-inline: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.5);
+}
+.zoom.changed #zoom-reset {
+  color: #fff;
+}
+.zoom button:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+.zoom button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -3px;
+}
+@media (pointer: coarse) {
+  .zoom button {
+    min-width: 40px;
+    height: 38px;
+  }
+  .hud-btn {
+    padding: 10px 16px;
+  }
 }
 
 /* ── stylus pointer ───────────────────────────────────────────────────────── */

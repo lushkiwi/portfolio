@@ -10,6 +10,7 @@ import { OS } from './os/os.js';
 const DEG = Math.PI / 180;
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const store = {
@@ -44,6 +45,7 @@ scene.environmentIntensity = 1;
 renderer.shadowMap.enabled = true;
 
 const FOV = 30;
+const TAN = Math.tan((FOV * Math.PI) / 360);
 const camera = new THREE.PerspectiveCamera(FOV, 1, 40, 4000);
 
 const key = new THREE.DirectionalLight(0xffffff, 1.5);
@@ -112,28 +114,43 @@ lcdSvg.setAttribute('height', '0');
 lcdSvg.setAttribute('aria-hidden', 'true');
 lcdSvg.style.position = 'absolute';
 function lcdFilter(n) {
-  let copies = '';
-  let merge = '<feMergeNode in="mean"/><feMergeNode in="s"/>';
-  for (let dy = 0; dy < n; dy++) {
-    for (let dx = 0; dx < n; dx++) {
-      if (!dx && !dy) continue;
-      copies += `<feOffset in="s" dx="${dx}" dy="${dy}" result="o${dx}${dy}"/>`;
-      merge += `<feMergeNode in="o${dx}${dy}"/>`;
+  // One sample per N×N block, spread back over the block. For odd N the sample
+  // sits in the middle and a single dilate grows it to fill the block, which
+  // costs the same however big N is. N = 2 has no middle, so it is copied.
+  const r = (n - 1) / 2;
+  const odd = Number.isInteger(r);
+  let spread = '';
+  let merge = '<feMergeNode in="mean"/>';
+  if (odd) {
+    spread = `<feMorphology in="s" operator="dilate" radius="${r}" result="px"/>`;
+    merge += '<feMergeNode in="px"/>';
+  } else {
+    merge += '<feMergeNode in="s"/>';
+    for (let dy = 0; dy < n; dy++) {
+      for (let dx = 0; dx < n; dx++) {
+        if (!dx && !dy) continue;
+        spread += `<feOffset in="s" dx="${dx}" dy="${dy}" result="o${dx}${dy}"/>`;
+        merge += `<feMergeNode in="o${dx}${dy}"/>`;
+      }
     }
   }
+  const at = odd ? r : 0;
   lcdSvg.innerHTML = `
     <filter id="lcd" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
       <feGaussianBlur stdDeviation="${(0.42 * n).toFixed(2)}" result="mean"/>
-      <feFlood x="0" y="0" width="1" height="1" flood-color="#000"/>
-      <feComposite width="${n}" height="${n}"/>
+      <feFlood x="${at}" y="${at}" width="1" height="1" flood-color="#000"/>
+      <feComposite x="0" y="0" width="${n}" height="${n}"/>
       <feTile result="grid"/>
       <feComposite in="mean" in2="grid" operator="in" result="s"/>
-      ${copies}
+      ${spread}
       <feMerge>${merge}</feMerge>
     </filter>`;
 }
 
 const lcd = { n: 0, wanted: store.get('lcd') !== 'off' };
+// The visitor's own zoom and pan on top of the automatic framing. zoom/x/y are
+// what is on screen now and ease toward tz/tx/ty; x and y are millimetres.
+const view = { zoom: 1, x: 0, y: 0, tz: 1, tx: 0, ty: 0, base: 0, fitZoom: 1, touched: 0 };
 const screens = [];
 function makeScreen(kind, [w, h], anchor, widthMm) {
   const el = document.createElement('div');
@@ -164,9 +181,10 @@ function makeScreen(kind, [w, h], anchor, widthMm) {
 // per LCD pixel there is nothing to gain: the display is already that coarse.
 function fitScreens() {
   const mmPerLcdPx = (SPEC.TOP.w / SPEC.TOP.px[0]) * LCD_SCALE;
-  const cssPxPerMm = window.innerHeight / (2 * Math.tan((FOV * DEG) / 2) * dist.open);
+  const cssPxPerMm = (window.innerHeight * view.fitZoom) / (2 * Math.tan((FOV * DEG) / 2) * dist.open);
   const devicePx = mmPerLcdPx * cssPxPerMm * window.devicePixelRatio;
-  const n = lcd.wanted && devicePx >= 1.6 ? Math.min(5, Math.max(2, Math.round(devicePx))) : 0;
+  // 2, 3 or 5: see lcdFilter for why the larger sizes are odd
+  const n = !lcd.wanted || devicePx < 1.6 ? 0 : devicePx < 2.5 ? 2 : devicePx < 4.2 ? 3 : 5;
   if (n !== lcd.n || !screens[0].el.style.width) {
     lcd.n = n;
     if (n) lcdFilter(n);
@@ -213,7 +231,8 @@ function resize() {
   dist.closed = fitDist(128, 118);
   // On a phone held upright the screens matter more than the console's edges.
   dist.open = fitDist(narrow ? 62 : 92, 108);
-  dist.focus = fitDist(narrow ? 58 : 86, 93);
+  dist.focus = fitDist(narrow ? 61 : 86, 93);
+  clampView();
   fitScreens();
 }
 window.addEventListener('resize', resize);
@@ -227,8 +246,8 @@ function setHint(mode) {
   const text = {
     closed: coarse ? 'Tap the console to open it' : 'Click the console to open it',
     open: coarse
-      ? 'Tap an app to select it, tap again to open'
-      : 'Click an app to open it  ·  Arrow keys + Enter also work  ·  Esc goes back  ·  Drag the 3D slider',
+      ? 'Tap an app to select it, tap again to open  ·  Pinch to zoom, two fingers to move'
+      : 'Click an app to open it  ·  Arrow keys + Enter also work  ·  Esc goes back  ·  Scroll to zoom',
   }[mode];
   hint.textContent = text;
   hint.classList.toggle('pulse', mode === 'closed');
@@ -278,6 +297,7 @@ function setScreens(on) {
 function openLid() {
   if (state.target === 1) return;
   state.target = 1;
+  resetView();
   hint.classList.add('hidden');
   canvas.style.cursor = '';
 }
@@ -286,12 +306,156 @@ function closeLid() {
   if (state.target === 0) return;
   os.shutdown();
   setScreens(false);
+  resetView();
   state.focusTarget = 0;
   hint.classList.add('hidden');
   clearTimeout(closeTimer);
   closeTimer = setTimeout(() => (state.target = 0), 320);
 }
 closeBtn.addEventListener('click', closeLid);
+
+// ── zoom and pan ─────────────────────────────────────────────────────────────
+// Pinch, scroll or use the buttons to zoom; drag the background (or move two
+// fingers) to pan. Zooming moves the camera rather than scaling the page, so
+// the console stays sharp at any size.
+function baseDist() {
+  const k = ease(clamp01(state.p / 0.72));
+  return lerp(dist.closed, lerp(dist.open, dist.focus, state.focus), k);
+}
+// Out: the whole console with air around it. In: about a third of a screen.
+function zoomLimits() {
+  const base = view.base || baseDist();
+  const k = ease(clamp01(state.p / 0.72));
+  const far = lerp(dist.closed, fitDist(100, 116), k) * 1.15;
+  const near = Math.max(100, fitDist(22, 20));
+  return [Math.min(1, base / far), Math.max(1, base / near)];
+}
+function clampView() {
+  const [lo, hi] = zoomLimits();
+  view.tz = clamp(view.tz, lo, hi);
+  // the picture can slide as far as the console's edges and no further
+  const h = ((view.base || baseDist()) / view.tz) * TAN;
+  const lx = Math.max(0, 100 - h * camera.aspect);
+  const ly = Math.max(0, 116 - h);
+  view.tx = clamp(view.tx, -lx, lx);
+  view.ty = clamp(view.ty, -ly, ly);
+}
+// Zoom to z, keeping whatever is under (cx, cy) where it is.
+function zoomAt(z, cx = window.innerWidth / 2, cy = window.innerHeight / 2) {
+  const [lo, hi] = zoomLimits();
+  z = clamp(z, lo, hi);
+  const base = view.base || baseDist();
+  const dh = (base / view.tz - base / z) * TAN;
+  view.tx += ((cx / window.innerWidth) * 2 - 1) * camera.aspect * dh;
+  view.ty += (1 - (cy / window.innerHeight) * 2) * dh;
+  view.tz = z;
+  view.touched = performance.now();
+  clampView();
+}
+function panBy(dxPx, dyPx) {
+  const mmPerPx = (2 * ((view.base || baseDist()) / view.tz) * TAN) / window.innerHeight;
+  view.tx -= dxPx * mmPerPx;
+  view.ty += dyPx * mmPerPx;
+  view.touched = performance.now();
+  clampView();
+}
+function resetView() {
+  view.tz = 1;
+  view.tx = view.ty = 0;
+  view.touched = performance.now();
+}
+
+const zoomUi = document.getElementById('zoom');
+const zoomReset = document.getElementById('zoom-reset');
+document.getElementById('zoom-in').addEventListener('click', () => zoomAt(view.tz * 1.35));
+document.getElementById('zoom-out').addEventListener('click', () => zoomAt(view.tz / 1.35));
+zoomReset.addEventListener('click', resetView);
+
+// Two fingers anywhere: pinch to zoom, move together to pan. Touch events
+// rather than pointer events, because these also arrive over the screens,
+// where one finger has to keep scrolling and tapping as usual.
+let pinch = null;
+let pinchEnded = 0;
+function twoFingers(e) {
+  const [a, b] = e.touches;
+  return {
+    d: Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)),
+    x: (a.clientX + b.clientX) / 2,
+    y: (a.clientY + b.clientY) / 2,
+  };
+}
+const touchOpts = { passive: false, capture: true };
+window.addEventListener(
+  'touchstart',
+  (e) => {
+    if (e.touches.length !== 2) return;
+    pinch = twoFingers(e);
+    drag = null;
+    depth.dragging = false;
+    if (e.cancelable) e.preventDefault();
+  },
+  touchOpts,
+);
+window.addEventListener(
+  'touchmove',
+  (e) => {
+    if (!pinch || e.touches.length !== 2) return;
+    if (e.cancelable) e.preventDefault();
+    const now = twoFingers(e);
+    panBy(now.x - pinch.x, now.y - pinch.y);
+    zoomAt((view.tz * now.d) / pinch.d, now.x, now.y);
+    pinch = now;
+  },
+  touchOpts,
+);
+for (const type of ['touchend', 'touchcancel']) {
+  window.addEventListener(
+    type,
+    (e) => {
+      if (!pinch || e.touches.length >= 2) return;
+      pinch = null;
+      pinchEnded = performance.now();
+    },
+    touchOpts,
+  );
+}
+// lifting out of a pinch shouldn't count as a tap on whatever was underneath
+window.addEventListener(
+  'click',
+  (e) => {
+    if (performance.now() - pinchEnded > 350 || !e.isTrusted) return;
+    e.stopPropagation();
+    e.preventDefault();
+  },
+  true,
+);
+
+// Mouse wheel and trackpad. Over a screen a plain scroll belongs to the app.
+window.addEventListener(
+  'wheel',
+  (e) => {
+    const overScreen = e.target instanceof Element && e.target.closest('.screen');
+    if (!e.ctrlKey && !e.metaKey && overScreen) return;
+    if (e.target instanceof Element && e.target.closest('#zoom, .hud-btn')) return;
+    e.preventDefault();
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
+    const dy = clamp(e.deltaY * unit, -240, 240);
+    zoomAt(view.tz * Math.exp(-dy * (e.ctrlKey ? 0.012 : 0.0022)), e.clientX, e.clientY);
+  },
+  { passive: false },
+);
+// Safari's own pinch events (trackpad on a Mac; on iOS the touch handlers
+// above do the work, this only stops the page itself from zooming).
+let gestureZoom = 1;
+window.addEventListener('gesturestart', (e) => {
+  e.preventDefault();
+  gestureZoom = view.tz;
+});
+window.addEventListener('gesturechange', (e) => {
+  e.preventDefault();
+  if (!pinch && !('ontouchstart' in window)) zoomAt(gestureZoom * e.scale, e.clientX, e.clientY);
+});
+window.addEventListener('gestureend', (e) => e.preventDefault());
 
 // ── the 3D depth slider ──────────────────────────────────────────────────────
 // A browser can't show a different picture to each eye, so depth comes from
@@ -339,6 +503,14 @@ const KEYS = {
 };
 window.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const zoomKey = { '+': 1.35, '=': 1.35, '-': 1 / 1.35, _: 1 / 1.35 }[e.key];
+  if (zoomKey || e.key === '0') {
+    if (e.target instanceof HTMLInputElement) return;
+    e.preventDefault();
+    if (zoomKey) zoomAt(view.tz * zoomKey);
+    else resetView();
+    return;
+  }
   const action = KEYS[e.key] || KEYS[e.key.toLowerCase()];
   if (!action) return;
   if (state.target === 0 && state.p < 0.05) {
@@ -379,15 +551,29 @@ canvas.addEventListener('pointermove', (e) => {
   const clickable = hit && (closed || (state.screensOn && hit.object.userData.action));
   canvas.style.cursor = clickable ? 'pointer' : '';
 });
+// Dragging anything that isn't a control moves the view. A press on the closed
+// console only opens it if the pointer comes back up without having dragged.
+let drag = null;
+function startDrag(e, tap) {
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, tap };
+  try {
+    canvas.setPointerCapture(e.pointerId);
+  } catch {
+    /* the pointer is already gone; the drag just won't follow outside the canvas */
+  }
+}
 canvas.addEventListener('pointerdown', (e) => {
+  if (pinch || (e.pointerType === 'mouse' && e.button !== 0)) return;
   const hit = pick(e);
-  if (!hit) return;
   if (state.target === 0) {
-    openLid();
+    startDrag(e, hit ? openLid : null);
     return;
   }
-  const { action, button } = hit.object.userData;
-  if (!action) return;
+  const { action, button } = hit ? hit.object.userData : {};
+  if (!action) {
+    startDrag(e, null);
+    return;
+  }
   if (action === 'depth') {
     depth.dragging = true;
     canvas.setPointerCapture(e.pointerId);
@@ -408,12 +594,26 @@ function dragDepth() {
   if (v !== null) setDepth(v);
 }
 canvas.addEventListener('pointermove', (e) => {
+  if (drag && e.pointerId === drag.id) {
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+    drag.moved += Math.abs(dx) + Math.abs(dy);
+    if (drag.moved > 6) panBy(dx, dy);
+  }
   if (!depth.dragging) return;
   pick(e);
   dragDepth();
 });
+canvas.addEventListener('pointerup', (e) => {
+  if (drag && e.pointerId === drag.id && drag.moved <= 6 && drag.tap) drag.tap();
+});
 for (const type of ['pointerup', 'pointercancel']) {
-  canvas.addEventListener(type, () => (depth.dragging = false));
+  canvas.addEventListener(type, () => {
+    depth.dragging = false;
+    drag = null;
+  });
 }
 
 // Clicking inside a screen shouldn't leave keyboard focus stuck on a control.
@@ -488,8 +688,28 @@ function frame(now) {
   rig.quaternion.slerpQuaternions(qClosed, qOpen, poseK).premultiply(qOffset);
   rig.position.y = Math.sin(t * 0.9) * 2.4 * idle * motion;
 
-  camera.position.set(0, 0, lerp(dist.closed, lerp(dist.open, dist.focus, state.focus), poseK));
-  camera.lookAt(0, 0, 0);
+  view.base = lerp(dist.closed, lerp(dist.open, dist.focus, state.focus), poseK);
+  clampView();
+  const viewK = 1 - Math.exp(-dt * (pinch || drag ? 40 : 14));
+  view.zoom *= Math.pow(view.tz / view.zoom, viewK);
+  view.x = lerp(view.x, view.tx, viewK);
+  view.y = lerp(view.y, view.ty, viewK);
+  camera.position.set(view.x, view.y, view.base / view.zoom);
+  camera.lookAt(view.x, view.y, 0);
+  // once the zoom has come to rest, re-fit the LCD grid to the new size
+  if (!pinch && view.fitZoom !== view.tz && now - view.touched > 220) {
+    view.fitZoom = view.tz;
+    fitScreens();
+  }
+  const pct = Math.round(view.tz * 100);
+  const moved = pct !== 100 || Math.abs(view.tx) + Math.abs(view.ty) > 0.5;
+  if (pct !== view.pct || moved !== view.moved) {
+    view.pct = pct;
+    view.moved = moved;
+    zoomReset.textContent = `${pct}%`;
+    zoomUi.classList.toggle('changed', moved);
+    zoomUi.parentElement.classList.toggle('zoomed', pct > 115);
+  }
 
   shadow.material.opacity = idle * 0.9;
   shadow.scale.setScalar(1 - 0.06 * Math.sin(t * 0.9) * motion);
@@ -501,4 +721,11 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Debug handle for poking at the scene from the console.
-if (import.meta.env.DEV) window.__console = { state, device, os, openLid, closeLid, act };
+if (import.meta.env.DEV) {
+  window.__console = { state, device, os, openLid, closeLid, act, view, zoomAt, panBy, resetView, lcd };
+  // ?open&zoom=2&app=1 sets up a state on devices that can't be scripted
+  const q = new URLSearchParams(location.search);
+  if (q.has('open')) openLid();
+  if (q.has('app')) setTimeout(() => act('a'), 3200);
+  if (q.has('zoom')) setTimeout(() => zoomAt(+q.get('zoom'), window.innerWidth / 2, window.innerHeight * (+q.get('at') || 0.5)), 4200);
+}

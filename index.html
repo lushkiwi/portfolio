@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
     <title>Shikhar Joshi · Portfolio</title>
     <meta name="description" content="Shikhar Joshi's portfolio, played on a handheld console. Open the lid and pick an app." />
     <meta name="theme-color" content="#060608" />
@@ -20,6 +20,11 @@
     <div id="hud">
       <p id="hint" class="hint"></p>
       <button id="close-btn" class="hud-btn" type="button" hidden>Close lid</button>
+      <div id="zoom" class="zoom" role="group" aria-label="Zoom">
+        <button id="zoom-out" type="button" aria-label="Zoom out">&minus;</button>
+        <button id="zoom-reset" type="button" aria-label="Reset zoom" title="Reset zoom">100%</button>
+        <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+      </div>
     </div>
 
     <noscript>

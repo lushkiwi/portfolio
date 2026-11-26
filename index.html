@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Shikhar Joshi · Portfolio</title>
+    <meta name="description" content="Shikhar Joshi's portfolio, played on a handheld console. Open the lid and pick an app." />
+    <meta name="theme-color" content="#060608" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='2' width='26' height='13' rx='3' fill='%23b3111f'/%3E%3Crect x='3' y='17' width='26' height='13' rx='3' fill='%23b3111f'/%3E%3Crect x='8' y='4.5' width='16' height='8' rx='1' fill='%23111'/%3E%3Crect x='10' y='19.5' width='12' height='8' rx='1' fill='%23111'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <div id="stage">
+      <canvas id="gl" aria-label="A red handheld console. Click it to open."></canvas>
+      <div id="css3d"></div>
+    </div>
+
+    <div id="hud">
+      <p id="hint" class="hint"></p>
+      <button id="close-btn" class="hud-btn" type="button" hidden>Close lid</button>
+    </div>
+
+    <noscript>
+      <p class="noscript">This portfolio is an interactive 3D console and needs JavaScript to run.</p>
+    </noscript>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

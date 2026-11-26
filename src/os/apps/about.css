@@ -1,0 +1,373 @@
+/* ── About Me: the Friend List friend card (native px; see kit.css) ─────── */
+
+/* upper screen: the card, x 48–350, y 34–218 (friendlist-friend-card-upper) */
+.ab-card {
+  position: absolute;
+  left: 48px;
+  top: 34px;
+  width: 302px;
+  height: 184px;
+  overflow: hidden;
+  border: 1px solid #dddcd7;
+  background: linear-gradient(#fff 0, #fff 6%, #fef3ea 30%, #fbe3ca 52%, #f7cda1 70%, #f7cda1 100%);
+  box-shadow:
+    0 2px 3px rgba(0, 0, 0, 0.12),
+    0 6px 14px rgba(60, 60, 50, 0.18);
+}
+/* the paler sweep across the middle and the white floor the portrait stands on */
+.ab-card::before {
+  content: '';
+  position: absolute;
+  left: -40px;
+  right: -40px;
+  top: 58px;
+  height: 60px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 40%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 70%);
+}
+.ab-floor {
+  position: absolute;
+  left: -60px;
+  right: -60px;
+  top: 128px;
+  height: 120px;
+  border-radius: 50% 50% 0 0 / 14px 14px 0 0;
+  background: linear-gradient(#fff, #fefaf4 6px);
+  box-shadow: 0 -1px 0 rgba(240, 190, 140, 0.5);
+}
+.ab-label {
+  position: absolute;
+  left: 8px;
+  top: 5px;
+  font-size: 15px;
+  line-height: 18px;
+  color: #9c8978;
+}
+.ab-role {
+  position: absolute;
+  left: 4px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 196px;
+  height: 32px;
+  font-size: 16.5px;
+  line-height: 18px;
+  color: #222;
+}
+.ab-role-0 {
+  top: 24px;
+}
+.ab-role-1 {
+  top: 62px;
+}
+.ab-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 2px;
+  color: #fff;
+  background: linear-gradient(#5279c6, #3a5fae);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+.ab-role-1 .ab-badge {
+  background: linear-gradient(#8a4fa6, #6c3a8e);
+}
+.ab-badge svg {
+  width: 20px;
+  height: 20px;
+}
+.ab-shadow {
+  position: absolute;
+  left: 196px;
+  top: 126px;
+  width: 92px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(120, 80, 40, 0.3), transparent);
+}
+.ab-name {
+  position: absolute;
+  right: 7px;
+  top: 135px;
+  font-size: 25px;
+  line-height: 30px;
+  color: #9b3e2a;
+  white-space: nowrap;
+}
+.ab-code {
+  position: absolute;
+  right: 4px;
+  top: 163px;
+  font-size: 15px;
+  line-height: 18px;
+  color: #a1a4a4;
+  white-space: nowrap;
+}
+/* the portrait: a photo or the initials on a round tile, standing on the floor */
+.ab-portrait {
+  position: absolute;
+  left: 245px;
+  top: 64px;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 38% 30%, #f6a271, #e0683a 55%, #b8462a);
+  box-shadow:
+    0 0 0 3px #fff,
+    0 0 0 4px #e9d6c2,
+    0 4px 6px rgba(110, 60, 30, 0.3);
+}
+.ab-portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ab-initials {
+  font-size: 38px;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff;
+  letter-spacing: -1px;
+  text-shadow: 0 2px 0 rgba(120, 40, 20, 0.35);
+}
+
+/* touch screen: the two-tab header (y 0–29) and the add tile */
+.ab-tabs {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 320px;
+  height: 30px;
+  z-index: 2;
+  border-bottom: 1px solid #8f928e;
+  box-shadow: 0 2px 4px rgba(90, 95, 85, 0.3);
+  background: linear-gradient(#fff 0, #fcfcfb 25%, #f0f0e8 50%, #e0e2d5 70%, #cfd0c2 90%, #bbbeb5);
+}
+.ab-tab,
+.ab-add {
+  --k-r: 0px;
+  position: absolute;
+  top: 0;
+  height: 29px;
+  color: #2e3230;
+  font-size: 19px;
+  line-height: 29px;
+  text-align: center;
+}
+.ab-tab:first-child {
+  left: 0;
+  width: 140px;
+}
+.ab-tab + .ab-tab {
+  left: 140px;
+  width: 149px;
+  border-left: 1px solid #a7aaa2;
+  box-shadow: inset 1px 0 0 #fff;
+}
+.ab-tab.is-on {
+  color: #e1602a;
+  background: linear-gradient(#fff, #f6f7ef 60%, #edefde);
+}
+.ab-tab:active,
+.ab-add:active {
+  background: linear-gradient(#d4d6ca, #eeeee6);
+}
+.ab-add {
+  left: 289px;
+  width: 31px;
+  display: grid;
+  place-items: center;
+  color: #e1602a;
+  border-left: 1px solid #a7aaa2;
+  box-shadow: inset 1px 0 0 #fff;
+}
+.ab-add svg {
+  width: 25px;
+  height: 25px;
+}
+
+/* the speech bubble (white pill, tail down toward the centre card) */
+.ab-bubble {
+  position: absolute;
+  left: 16px;
+  top: 38px;
+  width: 288px;
+  padding: 6px 12px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+  color: #3d4140;
+  font-size: 16.5px;
+  line-height: 19px;
+  text-align: center;
+}
+.ab-bubble::after {
+  content: '';
+  position: absolute;
+  left: 164px;
+  bottom: -8px;
+  border: 7px solid transparent;
+  border-top: 8px solid #fff;
+  border-bottom: 0;
+}
+.ab-bubble.big {
+  left: 12px;
+  top: 40px;
+  width: 278px;
+  height: 152px;
+  padding: 0;
+  text-align: left;
+}
+.ab-bubble.big::after {
+  display: none;
+}
+.ab-text {
+  left: 14px;
+  right: 10px;
+  top: 9px;
+  bottom: 9px;
+}
+.ab-text p + p {
+  margin-top: 10px;
+}
+.ab-sbar {
+  left: 296px;
+  top: 40px;
+  height: 152px;
+}
+
+/* the card fan (friendlist-join-game-cards) */
+.ab-fan {
+  position: absolute;
+  left: 0;
+  top: 114px;
+  width: 320px;
+  height: 92px;
+  touch-action: pan-y;
+}
+.ab-fcard {
+  position: absolute;
+  left: 97px;
+  top: 0;
+  width: 126px;
+  height: 70px;
+  overflow: hidden;
+  border: 1px solid #d9d4cc;
+  background: linear-gradient(#fff 0, #fff 18%, #fdeedf 40%, #fae1cb 60%, #f6c79a 100%);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  cursor: pointer;
+  transition:
+    transform 0.2s ease-out,
+    left 0.2s ease-out,
+    top 0.2s ease-out,
+    opacity 0.2s;
+}
+.ab-fcard::before {
+  content: '';
+  position: absolute;
+  left: -30px;
+  right: -30px;
+  top: 50px;
+  height: 40px;
+  border-radius: 50% 50% 0 0 / 8px 8px 0 0;
+  background: #fefaf4;
+}
+.ab-fcard[data-d='-1'] {
+  left: -30px;
+  top: 12px;
+  transform: rotate(-12deg);
+}
+.ab-fcard[data-d='1'] {
+  left: 224px;
+  top: 12px;
+  transform: rotate(12deg);
+}
+.ab-fcard[data-d='-2'] {
+  left: -140px;
+  top: 30px;
+  transform: rotate(-20deg);
+  opacity: 0;
+  pointer-events: none;
+}
+.ab-fcard[data-d='2'] {
+  left: 330px;
+  top: 30px;
+  transform: rotate(20deg);
+  opacity: 0;
+  pointer-events: none;
+}
+.ab-fcard[data-d='0'] {
+  z-index: 1;
+  cursor: default;
+}
+.ab-kind {
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  font-size: 14px;
+  line-height: 18px;
+  color: #f39a2a;
+}
+.ab-ring {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #f39a2a;
+  border: 2.5px solid #f39a2a;
+  background: rgba(255, 255, 255, 0.6);
+}
+.ab-ring svg {
+  width: 16px;
+  height: 16px;
+}
+.ab-fname {
+  position: absolute;
+  right: 5px;
+  bottom: 1px;
+  font-size: 16.5px;
+  line-height: 19px;
+  color: #9b3e2a;
+  white-space: nowrap;
+}
+.ab-fname.long {
+  font-size: 13.5px;
+}
+.ab-fcard[data-d='-1'] .ab-fname,
+.ab-fcard[data-d='1'] .ab-fname {
+  color: #6f6a64;
+}
+/* the focus slot over the centre card (the green ring hugs it) */
+.ab-slot {
+  --k-r: 1px;
+  position: absolute;
+  left: 97px;
+  top: 0;
+  width: 126px;
+  height: 70px;
+  z-index: 2;
+}
+.ab-count {
+  position: absolute;
+  left: 0;
+  top: 189px;
+  width: 320px;
+  font-size: 14px;
+  line-height: 18px;
+  text-align: center;
+  color: #9c492e;
+  word-spacing: 3px;
+}
+.ab-pane[hidden] {
+  display: none;
+}

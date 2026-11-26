@@ -1,0 +1,15 @@
+/* The 3D stylus that stands in for the mouse pointer. It has its own canvas
+   because the console's screens are DOM layers above the main WebGL canvas. */
+#pen {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
+  contain: strict;
+}
+#pen canvas {
+  display: block;
+}

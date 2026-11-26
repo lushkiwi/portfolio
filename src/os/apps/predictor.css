@@ -1,0 +1,606 @@
+/* ── Draft Predictor: the Internet Browser (native px; see kit.css) ───────── */
+
+/* ── upper screen ── */
+/* the browser's page background: white with the HOME pinstripe very faint */
+.pr-desk {
+  background: repeating-linear-gradient(#f4f5f3 0 3px, #e9ebe6 3px 4px);
+}
+/* the browser's load line under the status bar (spec 2.6): grows while the
+   page loads, fills and fades when it has */
+.pr-load {
+  position: absolute;
+  left: 0;
+  top: 21px;
+  width: 400px;
+  height: 3px;
+  z-index: 2;
+}
+.pr-load i {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: linear-gradient(#6fcaf0, #38b0e0 60%, #1f8fc0);
+}
+.pr-load.is-going i {
+  animation: pr-load 9s cubic-bezier(0.15, 0.7, 0.3, 1) both;
+}
+.pr-load.is-done i {
+  width: 100%;
+  transition: width 0.2s ease-out;
+  animation: pr-load-out 0.4s 0.5s ease-in both;
+}
+.pr-load.is-fail i {
+  width: 100%;
+  background: #b9bcbd;
+}
+@keyframes pr-load {
+  from {
+    width: 4%;
+  }
+  to {
+    width: 88%;
+  }
+}
+@keyframes pr-load-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* the title card: a white HOME panel, x 12–388, y 30–232 */
+.pr-card {
+  position: absolute;
+  left: 12px;
+  top: 31px;
+  width: 376px;
+  height: 202px;
+  border-radius: 8px;
+  border: 1px solid #b9bebd;
+  background: linear-gradient(#ffffff 0, #ffffff 60%, #f1f2ef);
+  box-shadow:
+    0 1px 0 #fff inset,
+    0 2px 4px rgba(60, 70, 70, 0.22);
+}
+.pr-badge {
+  position: absolute;
+  left: 11px;
+  top: 10px;
+  width: 44px;
+  height: 44px;
+  padding: 8px;
+  border-radius: 9px;
+  color: #fff;
+  background: linear-gradient(color-mix(in srgb, var(--c) 70%, #fff), var(--c) 55%, color-mix(in srgb, var(--c) 78%, #000));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 0 0 1px color-mix(in srgb, var(--c) 60%, #000);
+}
+.pr-badge svg {
+  width: 100%;
+  height: 100%;
+  stroke-width: 2.4;
+}
+.pr-name {
+  position: absolute;
+  left: 66px;
+  top: 7px;
+  font-size: 22px;
+  line-height: 30px;
+  color: #222;
+}
+.pr-host {
+  position: absolute;
+  left: 66px;
+  top: 35px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  line-height: 18px;
+  color: #2a8ec8;
+}
+.pr-host svg {
+  width: 13px;
+  height: 13px;
+}
+.pr-tag {
+  position: absolute;
+  left: 12px;
+  top: 61px;
+  width: 352px;
+  font-size: 16.5px;
+  line-height: 19px;
+  color: #4a4d4c;
+}
+/* the stack: one line of small grey labels on a rule */
+.pr-stack {
+  position: absolute;
+  left: 0;
+  top: 174px;
+  width: 100%;
+  height: 27px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  border-top: 1px solid #dcdfdc;
+  font-size: 13.5px;
+  line-height: 17px;
+  color: #555a59;
+}
+.pr-stack span {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: #eceeea;
+  box-shadow: inset 0 0 0 1px #d2d5d1;
+}
+/* three stat tiles in front of the card (white HOME buttons) */
+.pr-stats {
+  position: absolute;
+  left: 24px;
+  top: 133px;
+  width: 352px;
+  display: flex;
+  gap: 8px;
+}
+.pr-stat {
+  flex: 1;
+  height: 68px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 2px;
+  border-radius: 7px;
+  border: 1px solid #a8b0b2;
+  background: linear-gradient(#ffffff, #f4f5f3 40%, #e9ebe7 70%, #d6dbdb);
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.18);
+}
+.pr-stat b {
+  font-size: 27px;
+  line-height: 30px;
+  font-weight: 700;
+  color: #1f8fd0;
+}
+.pr-stat span {
+  font-size: 14px;
+  line-height: 16px;
+  color: #222;
+}
+.pr-stat em {
+  font-style: normal;
+  font-size: 13.5px;
+  line-height: 17px;
+  color: #808584;
+}
+/* while the site holds the keyboard */
+.pr-hint {
+  position: absolute;
+  left: 40px;
+  top: 194px;
+  width: 320px;
+  padding: 2px 8px 3px;
+  border-radius: 6px;
+  background: rgba(20, 30, 40, 0.82);
+  color: #fff;
+  font-size: 14px;
+  line-height: 17px;
+  text-align: center;
+  z-index: 3;
+}
+.pr-hint[hidden] {
+  display: none;
+}
+
+/* ── touch screen: the page area (y 0–211) ── */
+.pr-live {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 320px;
+  height: 212px;
+  background: #fff;
+}
+.pr-live.away {
+  visibility: hidden;
+}
+.pr-frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+/* laid out at the zoom step's width and scaled to the 320-px page */
+.pr-frame iframe {
+  display: block;
+  border: 0;
+  background: #fff;
+  transform-origin: 0 0;
+}
+.pr-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: repeating-linear-gradient(#f9faf8 0 3px, #eef0ec 3px 4px);
+  text-align: center;
+}
+.pr-status[hidden],
+.pr-status [hidden] {
+  display: none;
+}
+.pr-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  font-size: 16.5px;
+  line-height: 19px;
+  color: #4a4d4c;
+}
+/* the error page, as the browser shows it: a centred message and one button */
+.pr-fail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 280px;
+  padding: 12px 10px 14px;
+  border-radius: 10px;
+  border: 1px solid #a8b0b2;
+  background:
+    linear-gradient(#fff 0 3px, transparent 3px),
+    repeating-linear-gradient(#ffffff 0 3px, #eef0ec 3px 4px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18);
+}
+.pr-fail-head {
+  font-size: 18.5px;
+  line-height: 22px;
+  color: #222;
+}
+.pr-fail-text {
+  margin-top: 4px;
+  font-size: 16.5px;
+  line-height: 19px;
+  color: #555a59;
+}
+.pr-fail-btn {
+  margin-top: 12px;
+  width: 220px;
+  height: 36px;
+  gap: 6px;
+  font-size: 18px;
+}
+.pr-fail-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* the browser toolbar, y 212–239: Close 88 · Reload 48 · Zoom− 44 · Zoom+ 48 · Menu 92 */
+.pr-tools {
+  position: absolute;
+  left: 0;
+  top: 212px;
+  width: 320px;
+  height: 28px;
+  display: flex;
+  z-index: 20;
+  border-top: 1px solid #c5c2bc;
+  background: linear-gradient(#fbfaf8, #ebe9e3 35%, #e3e1da 80%, #d4d2cb);
+  box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.7);
+  color: #4f504f;
+}
+.pr-tools[hidden] {
+  display: none;
+}
+.pr-t {
+  --k-r: 3px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 27px;
+  width: 44px;
+  font-size: 18.5px;
+  line-height: 27px;
+  color: #3f403f;
+}
+.pr-t + .pr-t {
+  border-left: 1px solid #b0afae;
+  box-shadow: inset 1px 0 0 #fff;
+}
+.pr-t svg {
+  width: 20px;
+  height: 20px;
+}
+.pr-t-close {
+  width: 88px;
+  color: #fff;
+  background: linear-gradient(#80848a, #6e7175 30%, #45484a);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+.pr-t-close .k-g {
+  margin-right: 6px;
+}
+.pr-t-reload {
+  width: 48px;
+  color: #2a9ce0;
+}
+.pr-t[data-act='in'] {
+  width: 48px;
+}
+.pr-t-menu {
+  flex: 1;
+}
+.pr-t:active,
+.pr-t.is-pressed {
+  background: linear-gradient(#c9c8c2, #d9d8d1 40%, #e6e5de);
+}
+.pr-t-close:active,
+.pr-t-close.is-pressed {
+  background: linear-gradient(#3e4143, #55585b);
+}
+.pr-t.is-disabled {
+  color: #8b8e8c;
+  opacity: 0.55;
+  cursor: default;
+}
+/* the cursor on a toolbar cell: the green ring drawn inside it */
+.k-cursor-on .pr-t.is-focus[data-cursor='ring']::after {
+  inset: 1px;
+  border-width: 3px;
+  border-radius: 4px;
+}
+
+/* ── the menu: a slate panel over the dimmed page (browser-menu-touch.png) ── */
+.pr-menu {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 320px;
+  height: 212px;
+  z-index: 15;
+  background: rgba(24, 30, 34, 0.78);
+  animation: pr-fade 0.12s ease-out both;
+}
+.pr-menu[hidden] {
+  display: none;
+}
+@keyframes pr-fade {
+  from {
+    opacity: 0;
+  }
+}
+/* x 8–311, y 28–198 */
+.pr-panel {
+  position: absolute;
+  left: 8px;
+  top: 28px;
+  width: 304px;
+  height: 171px;
+  border-radius: 6px;
+  background: #3b474e;
+  box-shadow:
+    0 0 0 1px #b8bfbd,
+    0 0 0 2px rgba(0, 0, 0, 0.5),
+    0 3px 8px rgba(0, 0, 0, 0.5);
+  animation: k-pop 0.18s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+/* the pointer tail at the bottom right, pointing down at "Hide" */
+.pr-tail {
+  position: absolute;
+  left: 252px;
+  bottom: -9px;
+  width: 0;
+  height: 0;
+  border: 9px solid transparent;
+  border-bottom: 0;
+  border-top-color: #b8bfbd;
+}
+.pr-tail::after {
+  content: '';
+  position: absolute;
+  left: -8px;
+  top: -10px;
+  border: 8px solid transparent;
+  border-bottom: 0;
+  border-top-color: #2b3238;
+}
+/* cream button face shared by the address row and the two-cell row */
+.pr-url,
+.pr-cell {
+  background: linear-gradient(#fffefd, #f6f5ef 40%, #e8e7dd 80%, #dcdccf);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 -2px 0 #c4c4b6,
+    0 2px 0 #1e2428;
+  border-radius: 4px;
+}
+/* address row: x 18–300, y 40–100 of the screen */
+.pr-url {
+  position: absolute;
+  left: 10px;
+  top: 11px;
+  width: 284px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+}
+.pr-url-tag {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 54px;
+  color: #3a6f9e;
+  font-size: 14px;
+  line-height: 15px;
+}
+.pr-url-tag svg {
+  width: 26px;
+  height: 26px;
+}
+.pr-url-tag b {
+  font-weight: 700;
+}
+.pr-url-field {
+  --k-r: 2px;
+  flex: 1;
+  height: 38px;
+  padding: 0 8px;
+  text-align: left;
+  border-radius: 2px;
+  border: 2px solid #4a4d4c;
+  background: #fff;
+  box-shadow: inset 0 2px 2px rgba(0, 0, 0, 0.12);
+  font-size: 16.5px;
+  line-height: 34px;
+  color: #222;
+  white-space: nowrap;
+  overflow: hidden;
+}
+/* two-cell row: y 112–150 of the screen */
+.pr-pair {
+  position: absolute;
+  left: 10px;
+  top: 84px;
+  width: 284px;
+  height: 38px;
+  display: flex;
+  gap: 4px;
+}
+.pr-cell {
+  --k-r: 4px;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 15px;
+  line-height: 19px;
+  white-space: nowrap;
+  color: #222;
+}
+.pr-cell svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: #2b3238;
+}
+.pr-cell:active,
+.pr-cell.is-pressed,
+.pr-s:active,
+.pr-s.is-pressed {
+  filter: brightness(0.86);
+  transform: translateY(1px);
+}
+/* the darker icon strip at the bottom of the panel: y 165–198 */
+.pr-strip {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 304px;
+  height: 34px;
+  display: flex;
+  border-radius: 0 0 6px 6px;
+  background: linear-gradient(#323b42, #2b3238);
+  box-shadow: inset 0 1px 0 #1d2226;
+}
+.pr-s {
+  --k-r: 3px;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 18.5px;
+}
+.pr-s + .pr-s {
+  border-left: 1px solid #1d2226;
+  box-shadow: inset 1px 0 0 #4a555d;
+}
+.pr-s svg {
+  width: 20px;
+  height: 20px;
+}
+.k-cursor-on .pr-s.is-focus[data-cursor='ring']::after,
+.k-cursor-on .pr-url-field.is-focus[data-cursor='ring']::after {
+  inset: -3px;
+  border-width: 3px;
+}
+
+/* ── Project Info: a HOME text page with a thin scroll bar ── */
+.pr-info {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 320px;
+  height: 212px;
+}
+.pr-info[hidden] {
+  display: none;
+}
+.pr-text {
+  left: 0;
+  top: 0;
+  width: 292px;
+  height: 212px;
+}
+.pr-text > div {
+  padding: 8px 6px 14px 14px;
+}
+.pr-i-head {
+  font-size: 22px;
+  line-height: 28px;
+  color: #222;
+}
+.pr-i-tag {
+  margin: 2px 0 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #c9cdc9;
+  font-size: 16.5px;
+  line-height: 19px;
+  color: #6a6f6e;
+}
+.pr-i-p {
+  font-size: 17px;
+  line-height: 22px;
+  color: #222;
+}
+.pr-i-p + .pr-i-p {
+  margin-top: 11px;
+}
+.pr-i-sub {
+  margin: 14px 0 6px;
+  padding: 0 8px;
+  border-radius: 3px;
+  background: #97c75c;
+  color: #fff;
+  font-size: 16.5px;
+  line-height: 22px;
+}
+.pr-i-link {
+  width: 264px;
+  height: 34px;
+  margin: 0 auto 0 4px;
+  justify-content: space-between;
+  padding: 0 10px 0 12px;
+  font-size: 17px;
+}
+.pr-i-link + .pr-i-link {
+  margin-top: 8px;
+}
+.pr-i-link svg {
+  width: 15px;
+  height: 15px;
+  color: #2a8ec8;
+}
+.pr-sbar {
+  position: absolute;
+  left: 296px;
+  top: 8px;
+  height: 196px;
+}
+/* the kit glyph keeps its own size inside the 20-px icon cells */
+.pr-t .k-g svg {
+  width: 100%;
+  height: 100%;
+}

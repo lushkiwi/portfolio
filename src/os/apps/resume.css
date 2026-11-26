@@ -1,0 +1,396 @@
+/* ── Résumé: the Health & Safety / e-manual viewer (native px; see kit.css) ── */
+
+/* the grey frame round the white sheet (healthsafety-contents: #cfd0cc) */
+.rs-frame {
+  background:
+    linear-gradient(#dddfdb, #d0d2cd 6px, rgba(208, 210, 205, 0) 8px),
+    repeating-linear-gradient(#d0d1cd 0 1px, #cdcec9 1px 2px);
+}
+.rs-num {
+  flex: none;
+  display: block;
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+  background: var(--c);
+  color: #fff;
+  font-size: 18px;
+  line-height: 28px;
+  text-align: center;
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.08);
+}
+
+/* ── touch screen: Contents ───────────────────────────────────────────── */
+.rs-toc {
+  left: 0;
+  top: 0;
+  width: 320px;
+  height: 212px;
+}
+/* the white sheet, x 8–311 from y 8 */
+.rs-sheet {
+  margin: 8px 8px 0;
+  padding: 0 0 14px;
+  min-height: 204px;
+  border-radius: 8px 8px 0 0;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px #c6c7c3,
+    inset 0 1px 0 #f4f4f2;
+}
+.rs-head {
+  padding: 23px 0 12px;
+  font-size: 19px;
+  line-height: 22px;
+  color: #222;
+  text-align: center;
+}
+/* chapter rows: x 20–299, 35+ tall, number square at x 25, title at x 64 */
+.rs-row.k-hrow {
+  --k-r: 6px;
+  width: 280px;
+  min-height: 36px;
+  height: auto;
+  margin: 0 0 9px 12px;
+  padding: 3px 8px 3px 5px;
+  gap: 11px;
+  border-radius: 6px;
+  font-size: 18px;
+  line-height: 21px;
+  color: #262928;
+  background: linear-gradient(#fff, #fdfdfc 55%, #f1f1ee 85%, #e4e4e0);
+  box-shadow:
+    0 0 0 1px #cfd0cc,
+    0 1px 0 1px #bdbdb9;
+}
+.rs-rt {
+  padding: 4px 0 3px;
+  text-wrap: pretty;
+}
+/* the lime "Getting Started" bars: x 13–307, 25 tall */
+.rs-hsec.k-hsec {
+  width: 294px;
+  height: 25px;
+  margin: 18px 0 10px 5px;
+  border-radius: 5px;
+  font-size: 18.5px;
+  line-height: 25px;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.12);
+}
+/* the ring sits 5 px out from the row, like the capture */
+.rs .k-cursor-on .rs-row.is-focus[data-cursor='ring']::after,
+.rs.k-cursor-on .rs-row.is-focus[data-cursor='ring']::after {
+  border-radius: 11px;
+}
+/* a slim position thumb in the right-hand frame */
+.rs-tsbar.k-sbar.k-home {
+  left: 312px;
+  top: 10px;
+  width: 8px;
+  height: 196px;
+  background: none;
+}
+.rs-tsbar.k-sbar.k-home .k-sbar-thumb {
+  left: 1px;
+  width: 6px;
+  height: 36px;
+  border-radius: 3px;
+  border: 1px solid #a3a6a2;
+  box-shadow: none;
+}
+.rs-tsbar .k-sbar-thumb::before {
+  display: none;
+}
+.rs-tsbar.is-idle {
+  opacity: 0;
+}
+
+/* the bar's glyph-only close cell */
+.rs .k-bar-light .k-b > span:empty {
+  display: none;
+}
+.rs .k-bar-light .k-b > .k-g:has(+ span:empty) {
+  margin-right: 0;
+}
+
+/* ── upper screen: the cover ──────────────────────────────────────────── */
+.rs-cover {
+  position: absolute;
+  left: 40px;
+  top: 8px;
+  width: 320px;
+  height: 250px;
+  border-radius: 8px 8px 0 0;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px #c6c7c3,
+    0 2px 6px rgba(0, 0, 0, 0.12);
+  text-align: center;
+}
+.rs-cover-k {
+  padding-top: 14px;
+  font-size: 19px;
+  line-height: 22px;
+  color: #222;
+}
+.rs-cover-k::after {
+  content: '';
+  display: block;
+  width: 240px;
+  height: 2px;
+  margin: 8px auto 0;
+  background: linear-gradient(#c9cbc5 0 1px, #fff 1px);
+}
+.rs-cover-name {
+  padding: 12px 0 4px;
+  font-size: 30px;
+  line-height: 36px;
+  font-weight: 700;
+  color: #9b3e2a;
+}
+.rs-cover-role {
+  font-size: 16.5px;
+  line-height: 20px;
+  color: #4a4e4c;
+}
+.rs-cover-loc {
+  padding-top: 4px;
+  font-size: 15px;
+  line-height: 18px;
+  color: #8e9290;
+}
+/* the highlighted chapter, as a contents row floating over the cover */
+.rs-peek {
+  position: absolute;
+  left: 54px;
+  top: 178px;
+  width: 292px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px 0 6px;
+  border-radius: 6px;
+  background: linear-gradient(#fff, #fdfdfc 55%, #f1f1ee 85%, #e4e4e0);
+  box-shadow:
+    0 0 0 1px #cfd0cc,
+    0 0 0 6px #3dcd79,
+    0 0 0 7px #28ba64,
+    0 4px 8px 6px rgba(0, 0, 0, 0.18);
+  font-size: 18.5px;
+  line-height: 21px;
+  color: #262928;
+}
+.rs-peek-t {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rs-peek-a {
+  flex: none;
+  font-size: 15px;
+  color: #8e9290;
+}
+
+/* ── a page: one 320-wide column across both screens ─────────────────── */
+.rs-win {
+  position: absolute;
+  overflow: hidden;
+  background: #fff;
+}
+.rs-win-top {
+  left: 40px;
+  top: 0;
+  width: 320px;
+  height: 240px;
+  box-shadow:
+    0 0 0 1px #c6c7c3,
+    0 0 8px rgba(0, 0, 0, 0.15);
+}
+.rs-win-bot {
+  left: 0;
+  top: 0;
+  width: 320px;
+  height: 212px;
+  touch-action: none;
+  cursor: grab;
+}
+.rs-page {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 320px;
+  min-height: 452px;
+  padding: 10px 0 26px;
+  color: #222;
+}
+.rs-page.is-smooth {
+  transition: transform 0.14s ease-out;
+}
+/* the chapter's coloured bar, with its number in a white square */
+.rs-pagehead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  margin: 0 8px;
+  padding: 0 6px 0 3px;
+  border-radius: 5px;
+  background: var(--c);
+  color: #fff;
+  font-size: 18.5px;
+  line-height: 28px;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.12);
+}
+.rs-pagehead .rs-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 3px;
+  background: #fff;
+  color: var(--c);
+  font-size: 16.5px;
+  line-height: 22px;
+  text-shadow: none;
+}
+.rs-title {
+  padding: 10px 16px 0;
+  font-size: 22px;
+  line-height: 27px;
+  color: #222;
+  text-wrap: balance;
+}
+.rs-crule {
+  height: 2px;
+  margin: 7px 16px 12px;
+  background: var(--c);
+}
+.rs-name {
+  padding: 0 16px 8px;
+  font-size: 25px;
+  line-height: 30px;
+  color: #9b3e2a;
+}
+/* the yellow note box (healthsafety-page-back-enlarge: #fbe896) */
+.rs-facts {
+  margin: 0 8px 14px;
+  padding: 6px 10px 7px;
+  border-radius: 8px;
+  background: #fbe896;
+}
+.rs-facts div {
+  display: flex;
+  gap: 8px;
+}
+.rs-facts dt {
+  flex: none;
+  width: 72px;
+  font-size: 15px;
+  line-height: 22px;
+  color: #8a6a1a;
+}
+.rs-facts dd {
+  margin: 0;
+  font-size: 18px;
+  line-height: 22px;
+  color: #2a2a22;
+}
+/* .rs-page in front: styles.css zeroes .screen p / h3 margins */
+.rs-page .rs-p {
+  padding: 0 16px;
+  margin-bottom: 14px;
+  font-size: 18px;
+  line-height: 22px;
+}
+.rs-page .rs-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 16px 8px;
+  padding-bottom: 3px;
+  font-size: 18.5px;
+  line-height: 22px;
+  color: #222;
+  border-bottom: 1px solid #d3d5d0;
+}
+.rs-sub::before {
+  content: '';
+  width: 6px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--c);
+}
+.rs-list {
+  list-style: none;
+  padding: 0 16px 0 14px;
+}
+.rs-list li {
+  position: relative;
+  padding-left: 16px;
+  margin-bottom: 10px;
+  font-size: 18px;
+  line-height: 22px;
+}
+.rs-list li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--c);
+}
+.rs-cols {
+  columns: 2;
+  column-gap: 12px;
+}
+.rs-cols li {
+  break-inside: avoid;
+  margin-bottom: 6px;
+}
+.rs-page .rs-end {
+  margin: 16px 16px 0;
+  padding-top: 8px;
+  border-top: 1px dashed #c9cbc5;
+  font-size: 15px;
+  line-height: 18px;
+  color: #8e9290;
+  text-align: center;
+}
+
+/* page position, in the frame to the right of the upper page */
+.rs-ind {
+  position: absolute;
+  left: 371px;
+  top: 8px;
+  width: 18px;
+  height: 224px;
+  background: linear-gradient(90deg, transparent 8px, #9a9f9c 8px 10px, transparent 10px);
+  transition: opacity 0.15s;
+}
+.rs-ind i {
+  position: absolute;
+  left: 2px;
+  top: 0;
+  width: 14px;
+  border-radius: 4px;
+  border: 1px solid #8f9491;
+  background: linear-gradient(90deg, #fff, #eef0ee);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.2);
+  transition: transform 0.14s ease-out;
+}
+.rs-ind i::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  width: 6px;
+  height: 4px;
+  margin-top: -2px;
+  border-top: 1px solid #8f9491;
+  border-bottom: 1px solid #8f9491;
+}
+.rs-ind.is-idle {
+  opacity: 0;
+}

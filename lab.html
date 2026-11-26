@@ -1,0 +1,262 @@
+<!doctype html>
+<!--
+  lab.html: a flat test harness for the on-screen system (dev only; `vite build`
+  builds index.html alone). It mounts the same OS as the 3D page into two plain,
+  untransformed screen boxes stacked like the console, at an integer zoom of the
+  real 400×240 / 320×240 pixels, so screenshots compare pixel for pixel with
+  the reference captures (ref3ds/img/*.png).
+
+  Run `npx vite`, then open http://localhost:<port>/lab.html with any of:
+    ?app=settings   launch that app straight away (an id from src/os/apps.js);
+                    omit for the home menu
+    &zoom=2         native px per LCD pixel: 1, 2 (default), 3 or 4. At zoom=1
+                    the boxes are exactly 400×240 and 320×240.
+    &lcd=1          the low-resolution LCD filter on (default off, i.e. sharp)
+    &tilt=x,y       fix the parallax tilt, -1..1 each (default 0,0 = no shift)
+  The panel on the right does the same live, and has the console's buttons.
+  Keys as on the real page: arrows, Enter/Z = A, Esc/X = B, H = HOME.
+  From a script: __lab.os (the OS), __lab.act('a'|'b'|'up'…), __lab.setLcd(bool),
+  __lab.tilt(x, y), __lab.launch('about').
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Screen lab</title>
+    <style>
+      html {
+        overflow: auto !important;
+        height: auto !important;
+      }
+      body {
+        margin: 0;
+        padding: 16px;
+        overflow: auto !important;
+        height: auto !important;
+        background: #1b1b20 !important;
+        color: #ddd;
+        font: 13px/1.4 system-ui, sans-serif;
+      }
+      .lab {
+        display: flex;
+        gap: 20px;
+        align-items: flex-start;
+      }
+      .console {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        padding: 12px;
+        border-radius: 10px;
+        background: var(--shell, #961a2b);
+      }
+      /* plain boxes: no 3D, no glare */
+      .lab .screen {
+        position: relative;
+        border-radius: 0;
+      }
+      .lab .screen-glare {
+        display: none;
+      }
+      .panel {
+        display: grid;
+        gap: 10px;
+        min-width: 220px;
+      }
+      .panel label {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .pad {
+        display: grid;
+        grid-template-columns: repeat(3, 40px);
+        gap: 4px;
+      }
+      .pad button,
+      .panel select {
+        font: inherit;
+        padding: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="lab">
+      <div class="console">
+        <div class="screen screen-top" id="top"><div class="screen-lcd"><div class="screen-content"></div></div></div>
+        <div class="screen screen-bottom" id="bottom"><div class="screen-lcd"><div class="screen-content"></div></div></div>
+      </div>
+      <div class="panel">
+        <label>App <select id="app"></select></label>
+        <label>Zoom <select id="zoom"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+        <label><input type="checkbox" id="lcd" /> LCD filter</label>
+        <label><input type="checkbox" id="follow" /> Tilt follows the mouse</label>
+        <label>3D depth <input type="range" id="depth" min="0" max="1" step="0.05" /></label>
+        <div class="pad">
+          <span></span><button data-act="up">▲</button><span></span>
+          <button data-act="left">◀</button><button data-act="home">⌂</button><button data-act="right">▶</button>
+          <span></span><button data-act="down">▼</button><span></span>
+          <button data-act="b">B</button><span></span><button data-act="a">A</button>
+        </div>
+        <p id="msg"></p>
+      </div>
+    </div>
+    <script type="module">
+      import '/src/styles.css';
+      import { OS } from '/src/os/os.js';
+      import { SHELL_COLORS } from '/src/device.js';
+
+      const params = new URLSearchParams(location.search);
+      const $ = (id) => document.getElementById(id);
+      const msg = (t) => ($('msg').textContent = t);
+
+      // the same LCD resampling filter main.js builds, for n px per LCD pixel
+      const SVG_NS = 'http://www.w3.org/2000/svg';
+      const lcdSvg = document.body.appendChild(document.createElementNS(SVG_NS, 'svg'));
+      lcdSvg.setAttribute('width', '0');
+      lcdSvg.setAttribute('height', '0');
+      lcdSvg.style.position = 'absolute';
+      function lcdFilter(n) {
+        let copies = '';
+        let merge = '<feMergeNode in="mean"/><feMergeNode in="s"/>';
+        for (let dy = 0; dy < n; dy++)
+          for (let dx = 0; dx < n; dx++) {
+            if (!dx && !dy) continue;
+            copies += `<feOffset in="s" dx="${dx}" dy="${dy}" result="o${dx}${dy}"/>`;
+            merge += `<feMergeNode in="o${dx}${dy}"/>`;
+          }
+        lcdSvg.innerHTML = `
+          <filter id="lcd" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+            <feGaussianBlur stdDeviation="${(0.42 * n).toFixed(2)}" result="mean"/>
+            <feFlood x="0" y="0" width="1" height="1" flood-color="#000"/>
+            <feComposite width="${n}" height="${n}"/>
+            <feTile result="grid"/>
+            <feComposite in="mean" in2="grid" operator="in" result="s"/>
+            ${copies}
+            <feMerge>${merge}</feMerge>
+          </filter>`;
+      }
+
+      const state = {
+        zoom: Math.min(4, Math.max(1, Number(params.get('zoom')) || 2)),
+        lcd: params.get('lcd') === '1',
+        depth: 0.6,
+        shell: SHELL_COLORS[0].hex,
+      };
+      const screens = [
+        { el: $('top'), w: 600, h: 360 },
+        { el: $('bottom'), w: 480, h: 360 },
+      ];
+      // layout px → zoom × native px: the 600×360 content scales by zoom/1.5
+      function fit() {
+        const k = state.zoom / 1.5;
+        for (const s of screens) {
+          const box = s.el.firstElementChild;
+          const content = box.firstElementChild;
+          s.el.style.width = box.style.width = `${s.w * k}px`;
+          s.el.style.height = box.style.height = `${s.h * k}px`;
+          content.style.width = `${s.w}px`;
+          content.style.height = `${s.h}px`;
+          content.style.transform = `scale(${k})`;
+        }
+        // the filter needs at least 2 px per LCD pixel to show anything
+        const on = state.lcd && state.zoom >= 2;
+        if (on) lcdFilter(state.zoom);
+        document.documentElement.classList.toggle('sharp', !on);
+        $('zoom').value = String(state.zoom);
+        $('lcd').checked = state.lcd;
+      }
+
+      // parallax: what main.js sets from the console's tilt, per mm of depth
+      function tilt(x, y) {
+        const perMm = 7.1 * 1.6 * state.depth; // layout px per mm per radian, roughly
+        const c = screens[0].el.querySelector('.screen-content');
+        c.style.setProperty('--dx', `${(Math.tan(x * (0.04 + 0.08 * state.depth)) * perMm).toFixed(3)}px`);
+        c.style.setProperty('--dy', `${(Math.tan(y * (0.03 + 0.05 * state.depth)) * perMm).toFixed(3)}px`);
+      }
+
+      let os;
+      const system = {
+        setFocus() {},
+        closeLid() {
+          msg('closeLid(): the lid closes. Booting again…');
+          os.shutdown();
+          for (const s of screens) s.el.querySelector('.screen-content').innerHTML = '';
+          setTimeout(() => os.boot(), 900);
+        },
+        getShellColor: () => state.shell,
+        setShellColor(hex) {
+          state.shell = hex;
+          document.querySelector('.console').style.setProperty('--shell', hex);
+          msg(`setShellColor(${hex})`);
+        },
+        getLcd: () => state.lcd,
+        setLcd(on) {
+          state.lcd = on;
+          fit();
+        },
+        getDepth: () => state.depth,
+        setDepth(v) {
+          state.depth = Math.min(1, Math.max(0, v));
+          $('depth').value = String(state.depth);
+        },
+      };
+      os = new OS({
+        top: screens[0].el.querySelector('.screen-content'),
+        bottom: screens[1].el.querySelector('.screen-content'),
+        system,
+      });
+
+      const act = (action) => {
+        const handled = os.input(action);
+        if (!handled && action === 'b') msg('B on the home menu closes the lid (ignored here)');
+      };
+      const launch = (id) => {
+        os.boot();
+        const i = os.apps.findIndex((a) => a.id === id);
+        if (i >= 0) os.launch(i, { instant: true });
+        $('app').value = id || '';
+      };
+
+      $('app').innerHTML = '<option value="">(home menu)</option>' + os.apps.map((a) => `<option value="${a.id}">${a.title}</option>`).join('');
+      $('app').addEventListener('change', (e) => {
+        launch(e.target.value);
+        const u = new URL(location.href);
+        if (e.target.value) u.searchParams.set('app', e.target.value);
+        else u.searchParams.delete('app');
+        history.replaceState(null, '', u);
+      });
+      $('zoom').addEventListener('change', (e) => {
+        state.zoom = Number(e.target.value);
+        fit();
+      });
+      $('lcd').addEventListener('change', (e) => system.setLcd(e.target.checked));
+      $('depth').value = String(state.depth);
+      $('depth').addEventListener('input', (e) => system.setDepth(Number(e.target.value)));
+      document.querySelector('.pad').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-act]');
+        if (b) act(b.dataset.act);
+      });
+      window.addEventListener('pointermove', (e) => {
+        if ($('follow').checked) tilt((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
+      });
+      const KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Enter: 'a', ' ': 'a', z: 'a', Escape: 'b', Backspace: 'b', x: 'b', h: 'home' };
+      window.addEventListener('keydown', (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey || e.target.tagName === 'SELECT') return;
+        const a = KEYS[e.key] || KEYS[e.key.toLowerCase()];
+        if (!a) return;
+        e.preventDefault();
+        act(a);
+      });
+
+      fit();
+      const [tx, ty] = (params.get('tilt') || '0,0').split(',').map(Number);
+      tilt(tx || 0, ty || 0);
+      // wait for the fonts so the first screenshot is the real thing
+      await document.fonts.ready;
+      launch(params.get('app') || '');
+      window.__lab = { os, act, launch, tilt, setLcd: system.setLcd, system, state };
+    </script>
+  </body>
+</html>

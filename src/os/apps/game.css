@@ -1,0 +1,361 @@
+/* ── Paper Pilot (native px; see kit.css) ─────────────────────────────────── */
+
+/* ── upper screen: the flight at 1 canvas px = 1 LCD px ── */
+.pp canvas {
+  position: absolute;
+  display: block;
+  image-rendering: pixelated;
+  touch-action: none;
+  transition: filter 0.15s ease-out;
+}
+.pp-bg {
+  left: -18px;
+  top: -18px;
+  width: 436px;
+  height: 276px;
+}
+.pp-fg {
+  left: 0;
+  top: 0;
+  width: 400px;
+  height: 240px;
+  cursor: pointer;
+}
+/* suspended: the last frame blurred and dimmed behind the panel */
+.pp-is-paused canvas {
+  filter: blur(2px) brightness(0.62) saturate(0.7);
+}
+
+/* HOME's dark translucent panel (home-suspended-software-upper.png) */
+.pp-panel {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 6px;
+  background: rgba(20, 30, 40, 0.78);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.18) inset,
+    0 2px 6px rgba(0, 0, 0, 0.35);
+  color: #fff;
+  text-align: center;
+  pointer-events: none;
+}
+.pp-panel[hidden],
+.pp-susp[hidden] {
+  display: none;
+}
+.pp-strip {
+  height: 22px;
+  font-size: 14px;
+  line-height: 21px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+}
+.pp-foot {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 24px;
+  font-size: 14px;
+  line-height: 24px;
+  background: rgba(0, 0, 0, 0.35);
+}
+.pp-foot .k-g {
+  width: 14px;
+  height: 14px;
+  margin-right: 5px;
+}
+/* the ready / crashed card: low on the screen, clear of the plane */
+.pp-msg {
+  left: 92px;
+  top: 140px;
+  width: 216px;
+  height: 88px;
+}
+.pp-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 10px;
+}
+.pp-msg .pp-icon {
+  width: 30px;
+  height: 30px;
+  padding: 4px;
+  flex: none;
+}
+.pp-line {
+  font-size: 15px;
+  line-height: 17px;
+  text-align: left;
+}
+.pp-num {
+  font-size: 34px;
+  line-height: 36px;
+  font-weight: 700;
+}
+/* the icon tile: white with the plane in blue */
+.pp-icon {
+  border-radius: 6px;
+  color: #2f6fd6;
+  --ink2: #fff;
+  background: linear-gradient(#ffffff, #e6ebef);
+  box-shadow: 0 0 0 1px #9aa6ae;
+}
+.pp-icon svg {
+  width: 100%;
+  height: 100%;
+}
+/* Suspended Software: x 52–348, y 62–218 */
+.pp-susp {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  /* the glow HOME puts around the shrunken frame */
+  background: radial-gradient(ellipse 58% 62% at 50% 56%, rgba(130, 185, 215, 0.38), rgba(60, 110, 140, 0.12) 70%, rgba(0, 0, 0, 0.25));
+}
+.pp-panel.pp-big {
+  left: 52px;
+  top: 62px;
+  width: 296px;
+  height: 156px;
+}
+.pp-panel.pp-big .pp-icon {
+  margin: 10px auto 0;
+  width: 48px;
+  height: 48px;
+  padding: 7px;
+  box-shadow:
+    0 0 0 1px #9aa6ae,
+    0 0 10px 2px rgba(255, 255, 255, 0.25);
+}
+.pp-name {
+  margin-top: 8px;
+  font-size: 19px;
+  line-height: 22px;
+}
+.pp-panel.pp-big .pp-foot {
+  height: 28px;
+  line-height: 28px;
+}
+
+/* ── touch screen: a Game Notes page (gamenotes-drawing-toolbar.png) ── */
+.pp-desk {
+  background: linear-gradient(#9a9b93 0 1px, #81837c 2px);
+}
+/* the page: x 4–316, y 4–210, light grey paper inside the dark frame */
+.pp-page {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  width: 312px;
+  height: 207px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px #c1c0ba;
+  background:
+    repeating-linear-gradient(transparent 0 17px, #d8dde2 17px 18px) 0 6px / 100% 100%,
+    #e9e9e8;
+  touch-action: none;
+  cursor: pointer;
+}
+.pp-score,
+.pp-best {
+  position: absolute;
+  top: 6px;
+  display: flex;
+  flex-direction: column;
+}
+.pp-score {
+  left: 12px;
+}
+.pp-best {
+  right: 12px;
+  align-items: flex-end;
+}
+.pp-score span,
+.pp-best span {
+  font-size: 16.5px;
+  line-height: 19px;
+  color: #8a8d8c;
+}
+.pp-score b,
+.pp-best b {
+  font-size: 50px;
+  line-height: 50px;
+  font-weight: 700;
+  color: #24272a;
+  font-variant-numeric: tabular-nums;
+}
+.pp-best b {
+  color: #e2412f;
+}
+/* the big flap button: a yellow marker block with an ink outline */
+.pp-fly {
+  --k-r: 14px;
+  position: absolute;
+  left: 34px;
+  top: 96px;
+  width: 240px;
+  height: 92px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border: 3px solid #24272a;
+  border-radius: var(--k-r);
+  background: linear-gradient(#fbe676, #f2d531 55%, #e3c11f);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.6),
+    3px 3px 0 #24272a;
+  color: #24272a;
+  touch-action: none;
+  transition: transform 0.05s, box-shadow 0.05s;
+}
+.pp-fly:active,
+.pp-fly.is-pressed {
+  transform: translate(2px, 2px);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.6),
+    1px 1px 0 #24272a;
+}
+.pp-fly-ico {
+  width: 50px;
+  height: 50px;
+  color: #fff;
+  --ink2: #24272a;
+  filter: drop-shadow(0 0 0 #24272a) drop-shadow(1.5px 0 0 #24272a) drop-shadow(-1.5px 0 0 #24272a) drop-shadow(0 1.5px 0 #24272a)
+    drop-shadow(0 -1.5px 0 #24272a);
+}
+.pp-fly-ico svg {
+  width: 100%;
+  height: 100%;
+}
+.pp-fly-txt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.pp-fly-txt b {
+  font-size: 34px;
+  line-height: 38px;
+  font-weight: 700;
+}
+.pp-fly-txt small {
+  font-size: 15px;
+  line-height: 18px;
+  color: #4a4527;
+}
+.pp-fly-txt .k-g {
+  width: 15px;
+  height: 15px;
+  margin-right: 4px;
+}
+/* paused: the page greys over; a tap resumes */
+.pp-paused {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 3px;
+  background: rgba(225, 227, 224, 0.9);
+  font-size: 30px;
+  line-height: 34px;
+  color: #5a5d5c;
+}
+.pp-paused small {
+  font-size: 16.5px;
+  line-height: 19px;
+}
+.pp-paused .k-g {
+  width: 15px;
+  height: 15px;
+  margin-right: 4px;
+}
+.pp-paused[hidden] {
+  display: none;
+}
+
+/* the toolbar (gamenotes-drawing-toolbar.png), y 211–239: 7 equal cells, the
+   last 3 merged for Best; the selected tool cell is lime */
+.pp-tools {
+  position: absolute;
+  left: 0;
+  top: 211px;
+  width: 320px;
+  height: 29px;
+  display: flex;
+  z-index: 20;
+  border-top: 1px solid #71746c;
+  background: linear-gradient(#939593 0 1px, #f7f7f2 1px, #eeeee6 25%, #e3e4d6 50%, #d6d6cd 75%, #c7c7c0);
+  color: #343334;
+}
+.pp-tools[hidden] {
+  display: none;
+}
+.pp-t {
+  --k-r: 2px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 28px;
+  padding-top: 1px;
+  color: #343334;
+}
+.pp-t + .pp-t {
+  border-left: 1px solid #999a93;
+  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.7);
+}
+.pp-t svg {
+  width: 19px;
+  height: 19px;
+}
+.pp-t .k-g {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  --k-glyph-ink: #fff;
+}
+.pp-t:active,
+.pp-t.is-pressed {
+  background: linear-gradient(#c7c7c0, #d6d6cd 50%, #e3e4d6);
+}
+/* the selected cell, as the pen tool */
+.pp-t.is-on {
+  background: linear-gradient(#939593 0 1px, #e7f1a0 1px, #d7e64a 25%, #cbdd17 50%, #c4d913);
+  box-shadow: none;
+}
+.pp-t.is-disabled {
+  color: #a8a8a0;
+  cursor: default;
+}
+.pp-t-best {
+  flex: 1;
+  gap: 5px;
+  font-size: 16.5px;
+  line-height: 28px;
+  cursor: default;
+}
+.pp-t-best svg {
+  color: #e4a90c;
+}
+.pp-t-best b {
+  font-size: 19px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.k-cursor-on .pp-t.is-focus[data-cursor='ring']::after {
+  inset: 1px;
+  border-width: 3px;
+  border-radius: 4px;
+}
+.pp-t .k-g svg {
+  width: 100%;
+  height: 100%;
+}

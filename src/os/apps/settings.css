@@ -1,0 +1,256 @@
+/* ── System Settings (native px; see kit.css) ───────────────────────────── */
+
+/* upper screen */
+.st-head {
+  position: absolute;
+  left: 0;
+  top: 9px;
+  width: 400px;
+}
+.st-head .k-heading {
+  display: block;
+}
+.st-head .k-rule {
+  width: 320px;
+  margin: 5px auto 0;
+}
+.st-mark {
+  position: absolute;
+  left: 236px;
+  top: 52px;
+  width: 170px;
+  height: 170px;
+  opacity: 0.08;
+}
+.st-mark svg,
+.st-icon svg {
+  width: 100%;
+  height: 100%;
+}
+.st-icon {
+  position: absolute;
+  left: 176px;
+  top: 46px;
+  width: 48px;
+  height: 48px;
+}
+.st-help {
+  position: absolute;
+  left: 24px;
+  top: 98px;
+  width: 352px;
+}
+.st-title {
+  font-size: 22px;
+  line-height: 30px;
+  color: #6b6b5e;
+  text-align: center;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+.st-help .k-explain {
+  margin-top: 6px;
+}
+
+/* main menu: the 2×2 tiles (settings-main-menu.png) */
+.st-tile {
+  position: absolute;
+}
+.st-tile-0,
+.st-tile-2 {
+  left: 17px;
+}
+.st-tile-1,
+.st-tile-3 {
+  left: 165px;
+}
+.st-tile-0,
+.st-tile-1 {
+  top: 5px;
+}
+/* the lower row is shorter: the Close bar sits over its foot */
+.st-tile-2,
+.st-tile-3 {
+  top: 117px;
+  height: 86px;
+}
+.st-tile-2 .k-icon,
+.st-tile-3 .k-icon {
+  left: 51px;
+  top: 10px;
+  width: 36px;
+  height: 36px;
+}
+.st-tile-2,
+.st-tile-3 {
+  padding-bottom: 12px;
+}
+
+/* Shell Colour: 3×2 swatch tiles */
+.st-ask {
+  position: absolute;
+  left: 0;
+  top: 7px;
+  width: 320px;
+}
+.st-swatch {
+  --k-r: 10px;
+  position: absolute;
+  width: 94px;
+  height: 76px;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 0 4px 5px;
+  border-radius: 10px;
+  font-size: 14.5px;
+  line-height: 16px;
+}
+.st-name {
+  height: 32px;
+  display: flex;
+  align-items: center;
+}
+.st-sw-0,
+.st-sw-3 {
+  left: 7px;
+}
+.st-sw-1,
+.st-sw-4 {
+  left: 113px;
+}
+.st-sw-2,
+.st-sw-5 {
+  left: 219px;
+}
+.st-sw-0,
+.st-sw-1,
+.st-sw-2 {
+  top: 36px;
+}
+.st-sw-3,
+.st-sw-4,
+.st-sw-5 {
+  top: 124px;
+}
+/* a little closed console in the colour */
+.st-clam {
+  position: absolute;
+  left: 27px;
+  top: 7px;
+  width: 40px;
+  height: 28px;
+  border-radius: 6px;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.08) 40%, transparent 50%, rgba(0, 0, 0, 0.18)),
+    var(--c);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.3),
+    inset 0 -15px 0 -14px rgba(0, 0, 0, 0.35),
+    0 1px 1px rgba(80, 70, 20, 0.35);
+}
+.st-clam::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 14px;
+  height: 1px;
+  background: rgba(0, 0, 0, 0.35);
+}
+.st-swatch.k-teal .st-clam {
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.3),
+    0 0 0 2px #fff;
+}
+
+/* Screen: two labelled controls */
+.st-q {
+  position: absolute;
+  left: 0;
+  width: 320px;
+}
+.st-q1 {
+  top: 7px;
+}
+.st-q2 {
+  top: 89px;
+}
+.st-toggle {
+  position: absolute;
+  left: 32px;
+  top: 33px;
+  width: 256px;
+}
+.st-depth {
+  position: absolute;
+  left: 14px;
+  top: 115px;
+  width: 292px;
+}
+.st-note {
+  position: absolute;
+  left: 0;
+  top: 166px;
+  width: 320px;
+  font-size: 14px;
+  line-height: 18px;
+  text-align: center;
+  color: #8a876c;
+}
+
+/* Controls: key → button rows */
+.st-keys {
+  position: absolute;
+  left: 22px;
+  top: 10px;
+  width: 276px;
+}
+.st-key {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  border-bottom: 1px solid #d5cf8f;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+.st-cap {
+  width: 104px;
+  height: 26px;
+  margin-left: 2px;
+  border-radius: 6px;
+  font-size: 16.5px;
+  line-height: 25px;
+  text-align: center;
+  color: #767464;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+  background: linear-gradient(#fffef9, #f5f4ea 50%, #e3e1ce 85%, #aca77f);
+  box-shadow:
+    0 0 0 1px rgba(179, 173, 129, 0.6),
+    0 1px 0 #a39d5d;
+}
+.st-btn {
+  display: flex;
+  align-items: center;
+  margin-left: 18px;
+  white-space: nowrap;
+  font-size: 18px;
+  color: #4a4a40;
+}
+.st-btn .k-g-home {
+  margin-right: 6px;
+}
+/* a small +Control Pad */
+.st-dpad {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+  background:
+    linear-gradient(#4a4a40, #4a4a40) 5px 0 / 6px 16px no-repeat,
+    linear-gradient(#4a4a40, #4a4a40) 0 5px / 16px 6px no-repeat;
+}
+.st-tap {
+  position: absolute;
+  left: 0;
+  top: 168px;
+  width: 320px;
+  font-size: 16.5px;
+}

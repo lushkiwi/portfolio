@@ -1,0 +1,1330 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   The 3DS UI kit. Every number here is in REAL 3DS PIXELS: an app's upper
+   screen is a 400×240 box and its touch screen a 320×240 box (.k-screen),
+   scaled 1.5× onto the 600×360 / 480×360 screens, so 1px here is one LCD
+   pixel. Measurements and colours follow the reference spec (ref3ds/SPEC.md,
+   section numbers in the headings below).
+
+   Three skin families share the geometry:
+     .k-skin-settings  System Settings: yellow, cream glossy pills, dark slabs
+     .k-skin-home      HOME applets (Friend List, Notifications…): pinstripes
+     anything else     set the --k-* variables below on the app's screen root
+   The skin class goes on the .k-screen (os.js puts `k-app-<id>` there too).
+   ───────────────────────────────────────────────────────────────────────── */
+
+/* ── the native-pixel screens ───────────────────────────────────────────── */
+.k-app {
+  /* the 600×360 / 480×360 view os.js creates for an app */
+  background: #000;
+}
+.k-screen {
+  --k-font: 'M PLUS 1p', 'Nunito Variable', system-ui, sans-serif;
+  --k-ink: #3c3c34; /* body text */
+  --k-label: #767464; /* text on cream buttons */
+  --k-accent: #e1602a; /* HOME-family accent (Friend List orange) */
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: hidden;
+  transform: scale(1.5);
+  transform-origin: 0 0;
+  font-family: var(--k-font);
+  font-weight: 500;
+  font-size: 18px;
+  line-height: 22px;
+  color: var(--k-ink);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.k-top {
+  width: 400px;
+  height: 240px;
+}
+.k-bot {
+  width: 320px;
+  height: 240px;
+}
+.k-screen * {
+  box-sizing: border-box;
+}
+/* resets at zero specificity, so any class (kit or app) beats them */
+:where(.k-screen) :where(p, h1, h2, h3, ul, ol) {
+  margin: 0;
+  padding: 0;
+  font: inherit;
+}
+:where(.k-screen) :where(button, a) {
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+  outline: none;
+}
+:where(.k-screen) svg {
+  display: block;
+  flex: none;
+}
+/* the content area above the bottom bar (y 0–209) */
+.k-content {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 210px;
+}
+/* a full-screen layer; on the upper screen give it .d3 and --z for depth.
+   .k-over makes it overscan so its edges never show when it slides. */
+.k-layer {
+  position: absolute;
+  inset: 0;
+}
+.k-over {
+  inset: -18px;
+}
+
+/* type roles (spec 3): font-size gives the measured cap height */
+.k-t-small {
+  font-size: 13.5px;
+  line-height: 18px;
+}
+.k-t-label {
+  font-size: 16.5px;
+  line-height: 19px;
+}
+.k-t-body {
+  font-size: 18px;
+  line-height: 22px;
+}
+.k-t-big {
+  font-size: 22px;
+  line-height: 30px;
+}
+.k-t-huge {
+  font-size: 50px;
+  line-height: 50px;
+}
+
+/* ── backgrounds (1.10) ─────────────────────────────────────────────────── */
+.k-bg-settings {
+  background: linear-gradient(#f2efb5 0%, #f2edac 25%, #f2eca3 50%, #f2ea98 100%);
+}
+.k-bg-pinstripe {
+  background: repeating-linear-gradient(#eff0f1 0 3px, #e6e7dd 3px 4px);
+}
+/* Friend List: the pinstripe with a wide white spotlight in the middle */
+.k-bg-spotlight {
+  background:
+    radial-gradient(ellipse 62% 70% at 50% 58%, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 70%),
+    repeating-linear-gradient(#eff0f1 0 3px, #e6e7dd 3px 4px);
+}
+.k-bg-white {
+  background: repeating-linear-gradient(#f9faf8 0 3px, #eef0ec 3px 4px);
+}
+.k-bg-graph {
+  background:
+    linear-gradient(90deg, #a1d4cb 1px, transparent 1px) 0 0 / 50px 50px,
+    linear-gradient(#a1d4cb 1px, transparent 1px) 0 0 / 50px 50px,
+    linear-gradient(90deg, #c7dad6 1px, transparent 1px) 0 0 / 10px 10px,
+    linear-gradient(#c7dad6 1px, transparent 1px) 0 0 / 10px 10px,
+    #f4f6f5;
+}
+.k-bg-cream {
+  background:
+    repeating-linear-gradient(#f5f1ca 0 3px, #f0e8b5 3px 4px) 0 0 / 100% 50% no-repeat,
+    linear-gradient(#f9f5da 0%, #f9f5da 67%, #f8e8a3 86%, #f8de7b 100%);
+}
+.k-bg-check {
+  background: repeating-conic-gradient(#d6efe0 0 25%, #c4e6d0 0 50%) 0 0 / 80px 80px;
+}
+.k-bg-charcoal {
+  background: repeating-linear-gradient(#2c2e2d 0 2px, #3a3c3b 2px 4px);
+}
+
+/* ── upper-screen status bar (1.2) ──────────────────────────────────────── */
+/* white rows 0–19, a grey line at y 20 and a soft shadow below it */
+.k-status {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 21px;
+  background: #fff;
+  border-bottom: 1px solid #949d9a;
+  box-shadow: 0 1px 0 #c4c9cb, 0 2px 0 rgba(200, 205, 205, 0.5), 0 3px 8px rgba(120, 125, 125, 0.18);
+  font-size: 14px;
+  line-height: 18px;
+  color: #222;
+}
+.k-sig {
+  position: absolute;
+  left: 2px;
+  top: 3px;
+  width: 20px;
+  height: 14px;
+}
+.k-net {
+  position: absolute;
+  left: 26px;
+  top: 3px;
+  width: 108px;
+  height: 15px;
+  border-radius: 4px;
+  background: linear-gradient(#70c2e2 0, #42b0d9 2px, #46afd8 8px, #49b1d9 13px, #46aece);
+  color: #fff;
+  font-size: 13px;
+  line-height: 15px;
+  text-align: center;
+}
+.k-net.off {
+  background: linear-gradient(#cfd2d3, #b9bcbd);
+}
+.k-clock {
+  position: absolute;
+  right: 33px;
+  top: 1px;
+  white-space: pre;
+  word-spacing: 1px;
+}
+.k-clock i {
+  font-style: normal;
+  animation: k-blink 1s steps(1) infinite;
+}
+@keyframes k-blink {
+  50% {
+    opacity: 0;
+  }
+}
+.k-batt {
+  position: absolute;
+  right: 3px;
+  top: 4px;
+  width: 24px;
+  height: 12px;
+  border: 1px solid #333;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #36a4dc 0 6px, #fff 6px 7px, #36a4dc 7px 13px, #fff 13px 14px, #36a4dc 14px);
+  box-shadow: inset 0 0 0 1px #fff;
+}
+.k-batt::before {
+  content: '';
+  position: absolute;
+  left: -3px;
+  top: 2px;
+  width: 2px;
+  height: 6px;
+  background: #333;
+  border-radius: 1px 0 0 1px;
+}
+
+/* ── button-letter glyphs (1.4) ─────────────────────────────────────────── */
+.k-g {
+  display: inline-block;
+  vertical-align: -3px;
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+}
+.k-g-close {
+  width: 14px;
+  height: 14px;
+  vertical-align: -1px;
+}
+.k-g-home {
+  width: 14px;
+  height: 14px;
+  vertical-align: -1px;
+}
+.k-g svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* ── bottom bars (1.3); every bar lives in y 210–239 ─────────────────────── */
+.k-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 320px;
+  height: 30px;
+  z-index: 20;
+  font-size: 19px;
+  line-height: 30px;
+  white-space: nowrap;
+}
+.k-bar-in {
+  animation: k-bar-up 0.15s ease-out both;
+}
+@keyframes k-bar-up {
+  from {
+    transform: translateY(30px);
+  }
+}
+.k-bar .k-b {
+  position: absolute;
+  display: block;
+  text-align: center;
+}
+.k-bar .k-b[disabled],
+.k-bar .k-b.is-disabled {
+  cursor: default;
+}
+
+/* A. System Settings slab tabs: dark slabs with a quarter-ellipse shoulder */
+.k-slab,
+.k-bar-close .k-b {
+  height: 30px;
+  bottom: 0;
+  color: #fff;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+  background: linear-gradient(#7b807e 0, #737876 2px, #6e7371 15px, #626664 29px);
+  box-shadow:
+    inset 0 1px 0 #b9bdbc,
+    inset 0 2px 0 #8a908c,
+    0 -1px 1px rgba(110, 100, 30, 0.35),
+    0 -2px 4px rgba(90, 85, 20, 0.3);
+}
+.k-slab.k-l {
+  left: 0;
+  width: 120px;
+  border-top-right-radius: 20px 30px;
+  text-align: left;
+  padding-left: 33px;
+}
+.k-slab.k-r {
+  right: 0;
+  width: 118px;
+  border-top-left-radius: 20px 30px;
+  padding-left: 8px;
+}
+.k-slab:active,
+.k-slab.is-pressed,
+.k-bar-close .k-b:active,
+.k-bar-close .k-b.is-pressed {
+  background: linear-gradient(#5d6160, #646967 40%, #6a6f6d);
+  box-shadow:
+    inset 0 1px 0 #8a908c,
+    inset 0 2px 2px rgba(0, 0, 0, 0.3),
+    0 -1px 2px rgba(90, 85, 20, 0.3);
+}
+.k-slab.is-disabled {
+  color: rgba(255, 255, 255, 0.4);
+}
+/* B. full-width Close slab with the X glyph (top at y 211) */
+.k-bar-close .k-b {
+  left: 0;
+  width: 320px;
+  height: 29px;
+  line-height: 29px;
+  border-radius: 14px 14px 0 0;
+}
+
+/* C. HOME-applet light segmented bar (y 212–239) */
+.k-bar-light {
+  top: 212px;
+  height: 28px;
+  line-height: 28px;
+  border-top: 1px solid #818684;
+  background: linear-gradient(#f8f7f3, #e1e1d8 30%, #e1e1d8 70%, #c8c9c2);
+  color: #363636;
+  font-size: 18.5px;
+}
+.k-bar-light .k-b {
+  top: 0;
+  height: 27px;
+}
+.k-bar-light .k-b + .k-b {
+  border-left: 1px solid #5b5f5f;
+  box-shadow: inset 1px 0 0 #fff;
+}
+.k-bar-light .k-b:active,
+.k-bar-light .k-b.is-pressed,
+.k-bar-light .k-b.is-on {
+  background: linear-gradient(#c9cac2, #d9d9d0 40%, #e6e6de);
+}
+.k-bar-light .k-b.is-disabled {
+  color: #a8a8a0;
+}
+.k-bar-light .k-b.k-dark {
+  color: #fff;
+  background: linear-gradient(#80848a, #6e7175 30%, #45484a);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+.k-bar-light .k-b.k-dark:active,
+.k-bar-light .k-b.k-dark.is-pressed {
+  background: linear-gradient(#3e4143, #55585b);
+}
+
+/* D. Friend List arched Close bar: a slab whose top edge is a shallow arc */
+.k-bar-arch {
+  top: 202px;
+  height: 38px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.k-bar-arch .k-b {
+  pointer-events: auto;
+  left: -50px;
+  top: 6px;
+  width: 420px;
+  height: 64px;
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  color: #fff;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+  background: linear-gradient(#939898 0, #8f9595 5px, #717476 10px, #585b5f 18px, #3b3e44 31px);
+  box-shadow:
+    0 0 0 1px #848a86,
+    0 -2px 3px 1px rgba(255, 255, 255, 0.9);
+  line-height: 30px;
+  font-size: 19.5px;
+  /* a button centres its content vertically: keep the label in the top 30px */
+  padding-bottom: 34px;
+}
+.k-bar-arch .k-b:active,
+.k-bar-arch .k-b.is-pressed {
+  background: linear-gradient(#5f6266, #4b4e52 12px, #3b3e44 31px);
+}
+
+/* E. Notifications flat dark bar (y 209–239) */
+.k-bar-flat {
+  top: 209px;
+  height: 31px;
+  line-height: 29px;
+  color: #fff;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+  border-top: 1px solid #6b7b78;
+  box-shadow: inset 0 1px 0 #3f4745;
+  background: linear-gradient(#90959a 0, #73787d 9px, #5a5e64 16px, #44484a 30px);
+}
+.k-bar-flat .k-b {
+  top: 1px;
+  height: 29px;
+}
+.k-bar-flat .k-b + .k-b {
+  border-left: 1px solid #3a3d3f;
+  box-shadow: inset 1px 0 0 #8f9498;
+}
+.k-bar-flat .k-b:active,
+.k-bar-flat .k-b.is-pressed {
+  background: rgba(0, 0, 0, 0.18);
+}
+
+/* F. Activity Log sage bar (y 211–239) */
+.k-bar-sage {
+  top: 211px;
+  height: 29px;
+  line-height: 28px;
+  color: #fff;
+  font-size: 18px;
+  border-radius: 6px 6px 0 0;
+  background: #84a997;
+  box-shadow:
+    inset 0 1px 0 #e0f1e7,
+    0 -1px 0 #859990;
+}
+.k-bar-sage .k-b {
+  top: 1px;
+  height: 28px;
+}
+.k-bar-sage .k-b + .k-b {
+  border-left: 1px solid #6f8e7f;
+  box-shadow: inset 1px 0 0 #a6c6b6;
+}
+.k-bar-sage .k-b:active,
+.k-bar-sage .k-b.is-pressed {
+  background: rgba(40, 80, 60, 0.18);
+}
+
+/* ── buttons (1.5) ──────────────────────────────────────────────────────── */
+/* .k-btn is the behaviour (press animation); add a paint class and a size. */
+.k-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  transition:
+    transform 0.08s ease-out,
+    filter 0.08s ease-out;
+}
+
+/* cream glossy pill / tile (System Settings) */
+.k-cream {
+  --k-r: 12px;
+  border-radius: var(--k-r);
+  color: var(--k-label);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+  background: linear-gradient(
+    #fffef9 0%,
+    #fcfbf4 15%,
+    #f5f4ea 40%,
+    #edebda 60%,
+    #e3e1ce 85%,
+    #dbd9c4 89%,
+    #ccc9ae 94%,
+    #aca77f 98%,
+    #878253 100%
+  );
+  box-shadow:
+    inset 0 1px 0 #e1dcb4,
+    inset 1px 0 0 rgba(255, 255, 255, 0.9),
+    inset -1px 0 0 #d8d4bc,
+    0 0 0 1px rgba(179, 173, 129, 0.55),
+    0 2px 0 #a39d5d,
+    0 4px 4px rgba(120, 110, 30, 0.3);
+}
+.k-cream:active,
+.k-cream.is-pressed,
+.k-white:active,
+.k-white.is-pressed,
+.k-teal:active,
+.k-teal.is-pressed,
+.k-pink:active,
+.k-pink.is-pressed {
+  transform: translateY(1px) scale(0.97);
+  filter: brightness(0.92);
+}
+/* the label moves down with the face */
+.k-cream:active,
+.k-cream.is-pressed {
+  background: linear-gradient(#d6d3bd 0%, #e3e1ce 20%, #edebda 50%, #f5f4ea 85%, #ccc9ae 96%, #878253 100%);
+  box-shadow:
+    inset 0 1px 0 #c9c39a,
+    0 0 0 1px rgba(179, 173, 129, 0.55),
+    0 1px 0 #a39d5d;
+}
+/* disabled: a dashed outline with faded text (settings-connection-slots-empty) */
+.k-cream.is-disabled,
+.k-cream[disabled] {
+  background: none;
+  box-shadow: none;
+  border: 1px dashed #d9d07a;
+  color: rgba(118, 116, 100, 0.35);
+  text-shadow: none;
+  cursor: default;
+  transform: none;
+  filter: none;
+}
+
+/* sizes */
+.k-tile {
+  /* main-menu 2×2 tile: 138×106, icon top-centre, two-line label */
+  width: 138px;
+  height: 106px;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding-bottom: 8px;
+  font-size: 17px;
+  line-height: 19px;
+}
+.k-tile .k-icon {
+  position: absolute;
+  left: 45px;
+  top: 8px;
+  width: 48px;
+  height: 48px;
+}
+.k-pill-big {
+  width: 262px;
+  height: 48px;
+  font-size: 21px;
+}
+.k-pill-med {
+  --k-r: 19px;
+  width: 248px;
+  height: 38px;
+  font-size: 19px;
+}
+.k-pill-small {
+  width: 262px;
+  height: 24px;
+  font-size: 17px;
+  line-height: 24px;
+}
+.k-pill-row {
+  /* rows inside a recessed .k-panel: 30 tall with a number badge */
+  width: 262px;
+  height: 30px;
+  justify-content: flex-start;
+  padding-left: 30px;
+  font-size: 16.5px;
+}
+.k-icon {
+  display: block;
+}
+.k-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* teal primary button (Connection Settings) */
+.k-teal {
+  --k-r: 14px;
+  border-radius: var(--k-r);
+  color: #fff;
+  font-size: 22px;
+  text-shadow: 0 1px 1px rgba(30, 70, 80, 0.45);
+  background: linear-gradient(#80bccc 0, #72b8cc 3%, #6ba3b2 50%, #5d939f 82%, #4e828b 92%, #39676c 100%);
+  box-shadow:
+    inset 0 1px 0 #aecbbe,
+    0 2px 0 #a39d5d,
+    0 4px 4px rgba(120, 110, 30, 0.3);
+}
+
+/* white HOME-family button */
+.k-white {
+  --k-r: 7px;
+  border-radius: var(--k-r);
+  color: #2a2e2d;
+  background: linear-gradient(#ffffff, #f4f5f3 40%, #e9ebe7 70%, #d6dbdb);
+  border: 1px solid #a8b0b2;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+}
+.k-white.is-disabled {
+  color: #a8a8a0;
+}
+
+/* pink action button (Notifications opt-out) */
+.k-pink {
+  --k-r: 6px;
+  border-radius: var(--k-r);
+  color: #3a2a28;
+  font-size: 15px;
+  line-height: 18px;
+  background: linear-gradient(#fde3dc, #f3c5bb 45%, #edb6aa);
+  border: 1px solid #d89c90;
+}
+
+/* gold dialog buttons (Settings confirm dialog) */
+.k-gold {
+  color: #000;
+  font-size: 19.5px;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+  background: linear-gradient(
+    #fffbf2 0,
+    #fcf5c1 5px,
+    #f8e499 9px,
+    #f3d793 16px,
+    #e1c587 22px,
+    #c6ab7a 28px,
+    #a58a65 35px,
+    #bead92 37px,
+    #bead92
+  );
+}
+.k-gold:active,
+.k-gold.is-pressed {
+  background: linear-gradient(#d9c08e, #e8d293 12px, #f3d793 22px, #e1c587 30px, #bead92);
+}
+
+/* ── selection cursors (1.6) ────────────────────────────────────────────────
+   kit.js marks the focused item .is-focus and gives it data-cursor. The cursor
+   only shows once the D-pad (or a mouse hover) has been used, as on the
+   hardware, when the nav root has .k-cursor-on. Kit focusables keep ::after
+   free for the ring. Set --k-r on the item to its corner radius. */
+.k-cursor-on .is-focus[data-cursor='ring']::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: calc(var(--k-r, 6px) + 6px);
+  border: 5px solid #3dcd79;
+  box-shadow:
+    0 0 0 1px #28ba64,
+    inset 0 0 0 1px #28ba64,
+    inset 0 0 4px 1px #aceaa6;
+  pointer-events: none;
+  z-index: 5;
+  animation: k-pulse 1s ease-in-out infinite alternate;
+}
+@keyframes k-pulse {
+  from {
+    filter: brightness(0.94);
+    inset: -5px;
+    border-color: #3fc576;
+  }
+  to {
+    filter: brightness(1.12);
+    inset: -6px;
+    border-color: #58df8e;
+  }
+}
+/* Settings scroll lists: the row turns yellow with orange-brown brackets */
+.k-cursor-on .is-focus[data-cursor='bracket'] {
+  color: #c07a1a;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
+  background: linear-gradient(#fbed7a, #f5e774 70%, #ead463 92%, #c48d33 100%);
+}
+.k-cursor-on .is-focus[data-cursor='bracket']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 5;
+  /* two [ ] brackets: 3-px uprights with 7-px feet at each end */
+  background:
+    linear-gradient(#d4974c, #a68043) left top / 3px 100% no-repeat,
+    linear-gradient(#d4974c, #d4974c) left top / 9px 3px no-repeat,
+    linear-gradient(#a68043, #a68043) left bottom / 9px 3px no-repeat,
+    linear-gradient(#d4974c, #a68043) right top / 3px 100% no-repeat,
+    linear-gradient(#d4974c, #d4974c) right top / 9px 3px no-repeat,
+    linear-gradient(#a68043, #a68043) right bottom / 9px 3px no-repeat;
+}
+/* Friend List "choose a title": a 3-px orange outline inside the row */
+.k-cursor-on .is-focus[data-cursor='outline']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 3px solid #f08a3c;
+  border-radius: var(--k-r, 4px);
+  pointer-events: none;
+  z-index: 5;
+}
+/* Activity Log: a 4-px mint outline */
+.k-cursor-on .is-focus[data-cursor='mint']::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border: 4px solid #01c9a2;
+  border-radius: calc(var(--k-r, 4px) + 2px);
+  pointer-events: none;
+  z-index: 5;
+}
+/* eShop: a 7-px orange ring */
+.k-cursor-on .is-focus[data-cursor='orange']::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border: 7px solid #ff8d39;
+  border-radius: calc(var(--k-r, 10px) + 7px);
+  pointer-events: none;
+  z-index: 5;
+}
+[data-cursor] {
+  position: relative;
+}
+
+/* ── lists (1.7) ────────────────────────────────────────────────────────── */
+/* a scrolling viewport; the native scroll bar is hidden, the kit draws one */
+.k-scroll {
+  position: absolute;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.k-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* Settings bordered table (access-point list): rows 59 tall */
+.k-table {
+  border: 1px solid #7d8170;
+  box-shadow: inset 0 0 0 1px #b4b397;
+  background: #757263;
+}
+.k-trow {
+  --k-r: 0px;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 59px;
+  padding: 0 14px;
+  font-size: 19px;
+  color: #767464;
+  text-align: left;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+  background: linear-gradient(#fffef9 0%, #f6f4e9 30%, #e8e7d5 70%, #d1cdb6 92%, #b9b491 100%);
+  border-bottom: 1px solid #8c875c;
+  box-shadow: inset 0 3px 2px -2px rgba(117, 114, 99, 0.6);
+}
+.k-trow:active,
+.k-trow.is-pressed {
+  background: linear-gradient(#e8e7d5, #f6f4e9 60%, #d1cdb6);
+}
+.k-trow.k-center {
+  justify-content: center;
+}
+
+/* Settings recessed khaki panel holding pill rows */
+.k-panel {
+  border-radius: 8px;
+  background: #d4d09a;
+  box-shadow:
+    inset 0 1px 0 #b2ae82,
+    inset 1px 0 0 #b2ae82,
+    inset 0 1px 3px rgba(110, 100, 30, 0.35);
+}
+/* the 20×20 number badge at the start of a pill row */
+.k-num {
+  position: absolute;
+  left: 8px;
+  top: 5px;
+  width: 20px;
+  height: 20px;
+  border-radius: 3px;
+  background: var(--k-num, #d83a2e);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  text-shadow: none;
+}
+/* the 1-px khaki rule between primary and secondary options */
+.k-rule {
+  height: 2px;
+  background: linear-gradient(#d5cf8f 0 1px, rgba(255, 255, 255, 0.5) 1px);
+}
+.k-skin-home .k-rule {
+  background: linear-gradient(#c9cbc5 0 1px, #fff 1px);
+}
+
+/* HOME-family white list row (Health & Safety contents) */
+.k-hrow {
+  --k-r: 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 10px 0 6px;
+  border-radius: var(--k-r);
+  color: #222;
+  font-size: 18px;
+  text-align: left;
+  background: linear-gradient(#ffffff, #fbfbfa 60%, #ececea);
+  box-shadow:
+    0 0 0 1px #c9cbc7,
+    0 1px 2px rgba(0, 0, 0, 0.15);
+}
+.k-hrow:active,
+.k-hrow.is-pressed {
+  background: linear-gradient(#e6e7e3, #f4f4f2);
+}
+.k-hsec {
+  height: 22px;
+  border-radius: 2px;
+  background: #97c75c;
+  color: #fff;
+  font-size: 18px;
+  line-height: 22px;
+  text-align: center;
+}
+
+/* ── scroll bars (1.7) ───────────────────────────────────────────────────── */
+/* Settings: 22 wide, cream arrow caps, olive pinstripe track, white thumb */
+.k-sbar {
+  position: absolute;
+  width: 22px;
+  border: 1px solid #a9ad68;
+  background: repeating-linear-gradient(#e1e1a6 0 2px, #dcdc98 2px 4px);
+}
+.k-sbar-up,
+.k-sbar-down {
+  position: absolute;
+  left: 0;
+  width: 20px;
+  height: 20px;
+  background: linear-gradient(#fffef9, #f2f0e4 60%, #d8d5bd);
+  box-shadow: inset 0 0 0 1px #c6c29a;
+}
+.k-sbar-up {
+  top: 0;
+}
+.k-sbar-down {
+  bottom: 0;
+}
+.k-sbar-up::before,
+.k-sbar-down::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 7px;
+  border: 5px solid transparent;
+  border-bottom: 6px solid #f7da34;
+  border-top: 0;
+  filter: drop-shadow(0 1px 0 #c9a51c);
+}
+.k-sbar-down::before {
+  border-bottom: 0;
+  border-top: 6px solid #f7da34;
+}
+.k-sbar-up:active,
+.k-sbar-down:active {
+  background: linear-gradient(#d8d5bd, #f2f0e4);
+}
+.k-sbar-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 20px;
+  bottom: 20px;
+}
+.k-sbar-thumb {
+  position: absolute;
+  left: 1px;
+  width: 18px;
+  min-height: 16px;
+  border-radius: 6px;
+  border: 1px solid #818986;
+  background: linear-gradient(90deg, #f7f7f0, #fff 50%, #e9e9e0);
+  touch-action: none;
+  cursor: grab;
+}
+.k-sbar-thumb::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 50%;
+  width: 8px;
+  height: 4px;
+  margin-top: -2px;
+  border-top: 1px solid #818888;
+  border-bottom: 1px solid #818888;
+}
+/* HOME family: a thin line with a white thumb, no arrows */
+.k-sbar.k-home {
+  width: 18px;
+  border: 0;
+  background: linear-gradient(90deg, transparent 8px, #7a7f7d 8px 10px, transparent 10px);
+}
+.k-sbar.k-home .k-sbar-up,
+.k-sbar.k-home .k-sbar-down {
+  display: none;
+}
+.k-sbar.k-home .k-sbar-track {
+  top: 0;
+  bottom: 0;
+}
+.k-sbar.k-home .k-sbar-thumb {
+  left: 0;
+  width: 18px;
+  height: 48px;
+  border-radius: 4px;
+  border-color: #9a9f9c;
+  background: linear-gradient(#fff, #eef0ee);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.2);
+}
+.k-sbar.is-idle {
+  opacity: 0.45;
+}
+
+/* ── page indicators (1.7) ──────────────────────────────────────────────── */
+.k-dots {
+  position: absolute;
+  display: flex;
+  gap: 18px;
+  height: 26px;
+  padding: 2px 12px;
+  border-radius: 13px;
+  background: #d4d09a;
+  box-shadow: inset 0 1px 2px rgba(110, 100, 30, 0.35);
+}
+.k-dot {
+  --k-r: 11px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: #7c796a;
+  font-size: 15px;
+  line-height: 22px;
+  text-align: center;
+  background: linear-gradient(#fbfbf7, #e6e6e3 60%, #cccccf);
+  box-shadow: 0 1px 0 #7f7e58;
+}
+.k-dot.is-on {
+  color: #da9a30;
+  background: linear-gradient(#fdf4b0, #f9eb82 40%, #e9d062);
+}
+/* "1/2" bottom-right page counter */
+.k-pagecount {
+  position: absolute;
+  color: #c7c27a;
+  font-size: 34px;
+  line-height: 30px;
+  font-weight: 400;
+}
+.k-pagecount small {
+  font-size: 20px;
+}
+/* the yellow disc half off the right edge that turns the page */
+.k-sidedisc {
+  --k-r: 30px;
+  position: absolute;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #f6f2b0, #eae58d 60%, #ddd679);
+  box-shadow:
+    0 0 0 1px #9d9447,
+    0 2px 3px rgba(110, 100, 30, 0.4);
+}
+.k-sidedisc::before {
+  content: '';
+  position: absolute;
+  top: 24px;
+  width: 0;
+  height: 0;
+  border: 6px solid transparent;
+  border-left: 9px solid #a29840;
+  border-right: 0;
+}
+.k-sidedisc.k-r::before {
+  left: 8px;
+}
+.k-sidedisc.k-l::before {
+  right: 8px;
+  border-left: 0;
+  border-right: 9px solid #a29840;
+}
+/* HOME: a white disc with a teal arrow */
+.k-arrowdisc {
+  --k-r: 20px;
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: linear-gradient(#fff, #ecedea);
+  box-shadow:
+    0 0 0 1px #b7bcb9,
+    0 1px 3px rgba(0, 0, 0, 0.25);
+}
+.k-arrowdisc::before {
+  content: '';
+  position: absolute;
+  top: 13px;
+  border: 7px solid transparent;
+}
+.k-arrowdisc.k-r::before {
+  left: 6px;
+  border-left: 10px solid #3d9fb0;
+  border-right: 0;
+}
+.k-arrowdisc.k-l::before {
+  right: 6px;
+  border-right: 10px solid #3d9fb0;
+  border-left: 0;
+}
+.k-arrowdisc.is-disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ── Yes/No toggle and number selector (1.8) ───────────────────────────── */
+.k-toggle {
+  --k-r: 6px;
+  position: relative;
+  display: flex;
+  height: 40px;
+  padding: 2px;
+  border-radius: 6px;
+  background: #c7c8c6;
+  box-shadow:
+    0 0 0 1px #9ea2a0,
+    inset 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+.k-toggle > .k-opt {
+  position: relative;
+  flex: 1;
+  height: 36px;
+  color: #2e3431;
+  font-size: 19px;
+  line-height: 36px;
+  text-align: center;
+  background: linear-gradient(#f6f6ee, #ecece0 60%, #e2e2d4);
+  box-shadow:
+    inset 0 0 0 1px #7a817f,
+    inset 0 2px 0 rgba(255, 255, 255, 0.7);
+}
+.k-toggle > .k-opt:first-child {
+  border-radius: 4px 0 0 4px;
+}
+.k-toggle > .k-opt:last-child {
+  border-radius: 0 4px 4px 0;
+}
+.k-toggle > .k-opt + .k-opt {
+  margin-left: -1px;
+}
+.k-toggle > .k-opt.is-on {
+  background: linear-gradient(#b5e3b2, #9ed09f 40%, #8dc48e);
+  box-shadow:
+    inset 0 0 0 1px #6c8d70,
+    inset 0 -2px 0 rgba(255, 255, 255, 0.45);
+}
+/* the small notch on the selected cell's top edge */
+.k-toggle > .k-opt.is-on::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  margin-left: -6px;
+  border: 6px solid transparent;
+  border-top: 5px solid #c7c8c6;
+  border-bottom: 0;
+}
+.k-toggle.k-steps > .k-opt {
+  font-size: 18px;
+}
+
+/* ── up/down spinners (1.8) ─────────────────────────────────────────────── */
+.k-spin {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 64px;
+}
+.k-spin-btn {
+  --k-r: 8px;
+  width: 64px;
+  height: 36px;
+}
+.k-spin-btn::before {
+  content: '';
+  border: 9px solid transparent;
+  border-bottom: 10px solid #f2d531;
+  border-top: 0;
+  filter: drop-shadow(0 1px 0 #c9a51c);
+}
+.k-spin-btn.k-down::before {
+  border-bottom: 0;
+  border-top: 10px solid #f2d531;
+}
+.k-spin-val {
+  width: 64px;
+  height: 52px;
+  margin: 2px 0;
+  color: #5a5a50;
+  font-size: 50px;
+  line-height: 52px;
+  font-weight: 400;
+  text-align: center;
+  background: #f6f2c0;
+}
+.k-spin-cap {
+  margin-top: 4px;
+  font-size: 18px;
+  color: var(--k-label);
+}
+
+/* ── dialogs (1.9) ──────────────────────────────────────────────────────── */
+.k-dim {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  background: rgba(0, 0, 0, 0.55);
+  animation: k-dim-in 0.12s ease-out both;
+}
+.k-dim.is-closing {
+  animation: k-dim-in 0.1s ease-in reverse both;
+}
+@keyframes k-dim-in {
+  from {
+    background: rgba(0, 0, 0, 0);
+  }
+}
+.k-dialog {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: k-pop 0.18s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.k-dim.is-closing .k-dialog {
+  animation: k-pop 0.1s ease-in reverse both;
+}
+@keyframes k-pop {
+  from {
+    transform: scale(0.9);
+    opacity: 0;
+  }
+}
+.k-dialog-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 14px;
+  font-size: 19px;
+  line-height: 22px;
+  text-align: center;
+  white-space: pre-line;
+}
+.k-dialog-btns {
+  display: flex;
+  flex: none;
+}
+.k-dialog-btns .k-b {
+  --k-r: 0px;
+  flex: 1;
+  height: 41px;
+  line-height: 41px;
+  text-align: center;
+}
+/* Settings confirm: x 10–309, y 12–227 */
+.k-dialog.k-settings {
+  left: 10px;
+  top: 12px;
+  width: 300px;
+  height: 216px;
+  border-radius: 12px;
+  border: 1px solid #424541;
+  background: linear-gradient(#fefcf1 0, #e3e3d6 28px, #e1e1d7);
+  color: #1f2120;
+}
+.k-dialog.k-settings .k-dialog-btns .k-b + .k-b {
+  border-left: 1px solid #525143;
+  box-shadow: inset 1px 0 0 #fff;
+}
+/* HOME system dialog: x 20–299, y 20–219, pinstriped */
+.k-dialog.k-home {
+  left: 20px;
+  top: 20px;
+  width: 280px;
+  height: 200px;
+  border-radius: 12px;
+  border: 1px solid #8c918e;
+  background:
+    linear-gradient(#fff 0 3px, transparent 3px),
+    repeating-linear-gradient(#e6e8e4 0 3px, #dddeda 3px 4px);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  color: #222;
+}
+.k-dialog.k-home .k-dialog-btns {
+  border-top: 1px solid #878b88;
+}
+.k-dialog.k-home .k-dialog-btns .k-b {
+  height: 39px;
+  line-height: 39px;
+  color: #222;
+  font-size: 19px;
+  background: linear-gradient(#ffffff, #e6eaea 50%, #d6dbdb 80%, #c3cacc);
+}
+.k-dialog.k-home .k-dialog-btns .k-b + .k-b {
+  border-left: 1px solid #878b88;
+  box-shadow: inset 1px 0 0 #fff;
+}
+.k-dialog.k-home .k-dialog-btns .k-b:active,
+.k-dialog.k-home .k-dialog-btns .k-b.is-pressed {
+  background: linear-gradient(#c3cacc, #d6dbdb 40%, #eef0f0);
+}
+/* the dialog's own cursor: the focused button is shaded */
+.k-cursor-on .k-dialog-btns .is-focus[data-cursor='ring']::after {
+  inset: 2px;
+  border-width: 3px;
+  border-radius: 6px;
+}
+
+/* ── explanatory text (1.2) ─────────────────────────────────────────────── */
+.k-explain {
+  font-size: 19px;
+  line-height: 22px;
+  color: #4a4a40;
+  text-align: center;
+  text-wrap: pretty;
+}
+.k-explain p + p {
+  margin-top: 22px;
+}
+.k-heading {
+  font-size: 18.5px;
+  line-height: 22px;
+  color: #555;
+  text-align: center;
+}
+
+/* ── loading indicator (1.11): 8 dashes lighting up in turn ─────────────── */
+.k-loading {
+  position: relative;
+  width: 32px;
+  height: 32px;
+}
+.k-loading i {
+  position: absolute;
+  left: 14px;
+  top: 0;
+  width: 4px;
+  height: 10px;
+  border-radius: 2px;
+  background: #6ac0e8;
+  transform-origin: 2px 16px;
+  opacity: 0.3;
+  animation: k-spin-dash 0.64s steps(1) infinite;
+}
+.k-loading i:nth-child(2) {
+  transform: rotate(45deg);
+  animation-delay: 0.08s;
+}
+.k-loading i:nth-child(3) {
+  transform: rotate(90deg);
+  animation-delay: 0.16s;
+}
+.k-loading i:nth-child(4) {
+  transform: rotate(135deg);
+  animation-delay: 0.24s;
+}
+.k-loading i:nth-child(5) {
+  transform: rotate(180deg);
+  animation-delay: 0.32s;
+}
+.k-loading i:nth-child(6) {
+  transform: rotate(225deg);
+  animation-delay: 0.4s;
+}
+.k-loading i:nth-child(7) {
+  transform: rotate(270deg);
+  animation-delay: 0.48s;
+}
+.k-loading i:nth-child(8) {
+  transform: rotate(315deg);
+  animation-delay: 0.56s;
+}
+@keyframes k-spin-dash {
+  0% {
+    opacity: 1;
+  }
+  12.5% {
+    opacity: 0.3;
+  }
+}
+
+/* ── launch transition: HOME zooms and fades to white, the app fades in ──── */
+.k-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 100;
+  background: #fff;
+  pointer-events: none;
+  animation: k-flash-in 0.14s ease-in both;
+}
+@keyframes k-flash-in {
+  from {
+    opacity: 0;
+  }
+}
+.view.k-leaving {
+  transition: transform 0.14s ease-in;
+  transform: scale(1.06);
+}
+.k-app.k-entering::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 100;
+  background: #fff;
+  pointer-events: none;
+  animation: k-flash-in 0.2s ease-out reverse both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .k-cursor-on .is-focus[data-cursor='ring']::after,
+  .k-clock i,
+  .k-bar-in,
+  .k-dialog,
+  .k-dim {
+    animation: none;
+  }
+}

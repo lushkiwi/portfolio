@@ -1,0 +1,376 @@
+/* ── Contact & Socials: the Friend List (native px; see kit.css) ──────────
+   Same card geometry as About Me (about.css) so the two read as one piece of
+   software. Refs: friendlist-friend-card-upper, friendlist-currently-playing-
+   upper (upper), friendlist-join-game-cards (touch). */
+
+/* ═════ upper screen: the friend card, x 48–350, y 34–218 ═════ */
+.ct-card {
+  position: absolute;
+  left: 48px;
+  top: 34px;
+  width: 302px;
+  height: 184px;
+  overflow: hidden;
+  border: 1px solid #dddcd7;
+  background: linear-gradient(#fff 0, #fff 6%, #fef3ea 30%, #fbe3ca 52%, #f7cda1 70%, #f7cda1 100%);
+  box-shadow:
+    0 2px 3px rgba(0, 0, 0, 0.12),
+    0 6px 14px rgba(60, 60, 50, 0.18);
+}
+.ct-card::before {
+  content: '';
+  position: absolute;
+  left: -40px;
+  right: -40px;
+  top: 58px;
+  height: 60px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 40%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 70%);
+}
+/* "OK to Join" (the email card): the yellow wedge behind the portrait, as in
+   friendlist-currently-playing-upper */
+.ct-wedge {
+  display: none;
+  position: absolute;
+  left: 150px;
+  top: -10px;
+  width: 240px;
+  height: 160px;
+  background: linear-gradient(#fff6c8, #f6e27c);
+  clip-path: polygon(45% 0, 100% 0, 100% 100%, 0 100%);
+  opacity: 0.85;
+}
+.ct-card.is-ok .ct-wedge {
+  display: block;
+}
+.ct-floor {
+  position: absolute;
+  left: -60px;
+  right: -60px;
+  top: 128px;
+  height: 120px;
+  border-radius: 50% 50% 0 0 / 14px 14px 0 0;
+  background: linear-gradient(#fff, #fefaf4 6px);
+  box-shadow: 0 -1px 0 rgba(240, 190, 140, 0.5);
+}
+/* "Favorite Title:" becomes the channel; its title what the channel is for */
+.ct-label {
+  position: absolute;
+  left: 8px;
+  top: 5px;
+  font-size: 15px;
+  line-height: 18px;
+  color: #9c8978;
+}
+.ct-title {
+  position: absolute;
+  left: 4px;
+  top: 30px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 196px;
+  font-size: 16.5px;
+  line-height: 19px;
+  color: #222;
+}
+.ct-mini {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 2px;
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+.ct-mini svg {
+  width: 19px;
+  height: 19px;
+}
+.ct-shadow {
+  position: absolute;
+  left: 196px;
+  top: 126px;
+  width: 92px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(120, 80, 40, 0.3), transparent);
+}
+.ct-name {
+  position: absolute;
+  right: 7px;
+  top: 135px;
+  font-size: 25px;
+  line-height: 30px;
+  color: #9b3e2a;
+  white-space: nowrap;
+}
+.ct-code {
+  position: absolute;
+  right: 4px;
+  top: 163px;
+  font-size: 15px;
+  line-height: 18px;
+  color: #a1a4a4;
+  white-space: nowrap;
+}
+.ct-sel {
+  user-select: text;
+  cursor: text;
+}
+/* the portrait: the channel's badge standing on the floor */
+.ct-portrait {
+  position: absolute;
+  left: 245px;
+  top: 64px;
+  width: 92px;
+  height: 92px;
+}
+.ct-big {
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 92px;
+  border-radius: 20px;
+  color: #fff;
+  box-shadow:
+    0 0 0 3px #fff,
+    0 0 0 4px #e9d6c2,
+    0 4px 6px rgba(110, 60, 30, 0.3),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.15);
+  animation: ct-pop 0.22s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.ct-big svg {
+  width: 54px;
+  height: 54px;
+}
+@keyframes ct-pop {
+  from {
+    transform: scale(0.85);
+    opacity: 0.4;
+  }
+}
+/* TikTok's cyan/red offset, X and GitHub on black */
+.ct-b-tiktok svg {
+  filter: drop-shadow(-1.5px -1px 0 #25f4ee) drop-shadow(1.5px 1px 0 #fe2c55);
+}
+.ct-mini.ct-b-tiktok svg {
+  filter: drop-shadow(-1px 0 0 #25f4ee) drop-shadow(1px 0 0 #fe2c55);
+}
+
+/* ═════ touch screen ═════ */
+/* the header (friendlist-join-game-cards): one centred orange title and the
+   grey ear at the right with the add glyph (here: copy my email) */
+.ct-head {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 320px;
+  height: 30px;
+  z-index: 2;
+  border-bottom: 1px solid #8f928e;
+  box-shadow: 0 2px 4px rgba(90, 95, 85, 0.3);
+  background: linear-gradient(#fff, #f6f7ef 60%, #edefde);
+}
+.ct-title-tab {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 289px;
+  font-size: 19px;
+  line-height: 29px;
+  text-align: center;
+  color: #e1602a;
+}
+.ct-add {
+  --k-r: 0px;
+  position: absolute;
+  left: 289px;
+  top: 0;
+  width: 31px;
+  height: 29px;
+  display: grid;
+  place-items: center;
+  color: #e1602a;
+  border-left: 1px solid #a7aaa2;
+  box-shadow: inset 1px 0 0 #fff;
+  background: linear-gradient(#fff 0, #fcfcfb 25%, #f0f0e8 50%, #e0e2d5 70%, #cfd0c2 90%, #bbbeb5);
+}
+.ct-add:active,
+.ct-add.is-pressed {
+  background: linear-gradient(#d4d6ca, #eeeee6);
+}
+.ct-add svg {
+  width: 25px;
+  height: 25px;
+}
+/* the speech bubble: white pill x 36–284, y 50–90, tail down at the card */
+.ct-bubble {
+  position: absolute;
+  left: 30px;
+  top: 46px;
+  width: 260px;
+  height: 40px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+  display: grid;
+  place-items: center;
+}
+.ct-bubble::after {
+  content: '';
+  position: absolute;
+  left: 153px;
+  bottom: -8px;
+  border: 7px solid transparent;
+  border-top: 8px solid #fff;
+  border-bottom: 0;
+}
+.ct-addr {
+  padding: 0 12px;
+  font-size: 18px;
+  line-height: 22px;
+  color: #3d4140;
+  text-align: center;
+  white-space: nowrap;
+  user-select: text;
+  cursor: text;
+}
+.ct-addr.long {
+  font-size: 16px;
+}
+
+/* the card carousel: centre card 126×70 at x 97–222, y 104–176 */
+.ct-fan {
+  position: absolute;
+  left: 0;
+  top: 104px;
+  width: 320px;
+  height: 84px;
+  touch-action: pan-y;
+}
+.ct-fcard {
+  position: absolute;
+  left: 97px;
+  top: 0;
+  width: 126px;
+  height: 70px;
+  overflow: hidden;
+  border: 1px solid #d9d4cc;
+  background: linear-gradient(#fff 0, #fff 18%, #fdeedf 40%, #fae1cb 60%, #f6c79a 100%);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  cursor: pointer;
+  transition:
+    transform 0.2s ease-out,
+    left 0.2s ease-out,
+    top 0.2s ease-out,
+    opacity 0.2s;
+}
+.ct-fcard::before {
+  content: '';
+  position: absolute;
+  left: -30px;
+  right: -30px;
+  top: 50px;
+  height: 40px;
+  border-radius: 50% 50% 0 0 / 8px 8px 0 0;
+  background: #fefaf4;
+}
+/* "OK to Join": the status sits on a yellow band */
+.ct-fcard.is-ok {
+  background: linear-gradient(#fffbe6 0, #fffad3 22%, #fcef94 50%, #fcea7c 62%, #fae761 76%);
+}
+.ct-fcard[data-d='-1'] {
+  left: -30px;
+  top: 12px;
+  transform: rotate(-12deg);
+}
+.ct-fcard[data-d='1'] {
+  left: 224px;
+  top: 12px;
+  transform: rotate(12deg);
+}
+.ct-fcard[data-d='-2'] {
+  left: -140px;
+  top: 30px;
+  transform: rotate(-20deg);
+  opacity: 0;
+  pointer-events: none;
+}
+.ct-fcard[data-d='2'] {
+  left: 330px;
+  top: 30px;
+  transform: rotate(20deg);
+  opacity: 0;
+  pointer-events: none;
+}
+.ct-fcard[data-d='0'] {
+  z-index: 1;
+  cursor: default;
+}
+.ct-status {
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  font-size: 14px;
+  line-height: 18px;
+  color: #f39a2a;
+}
+.ct-face {
+  position: absolute;
+  right: 8px;
+  top: 7px;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  box-shadow:
+    0 0 0 2px #fff,
+    0 1px 3px 2px rgba(110, 60, 30, 0.25);
+}
+.ct-face svg {
+  width: 21px;
+  height: 21px;
+}
+.ct-fname {
+  position: absolute;
+  right: 5px;
+  bottom: 1px;
+  z-index: 1;
+  font-size: 16.5px;
+  line-height: 19px;
+  color: #9b3e2a;
+  white-space: nowrap;
+}
+.ct-fname.long {
+  font-size: 14px;
+}
+.ct-fcard[data-d='-1'] .ct-fname,
+.ct-fcard[data-d='1'] .ct-fname {
+  color: #6f6a64;
+}
+/* the focus slot over the centre card: the green ring hugs it */
+.ct-slot {
+  --k-r: 1px;
+  position: absolute;
+  left: 97px;
+  top: 0;
+  width: 126px;
+  height: 70px;
+  z-index: 2;
+  display: block;
+}
+.ct-count {
+  position: absolute;
+  left: 0;
+  top: 182px;
+  width: 320px;
+  font-size: 14px;
+  line-height: 18px;
+  text-align: center;
+  color: #9c492e;
+  word-spacing: 3px;
+}

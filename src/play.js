@@ -189,6 +189,8 @@ export function createPlay({ devices, stage, hud }) {
     // ready: its console has settled in front, so it may run; booted: the GBA
     // has shown its start-up screen for this game
     const s = { sys, meta, device, game: null, loading: true, running: false, ready: false, booted: false, abort, hasState: false, disposers: [] };
+    // settled: its console has first arrived in front and opened or come on
+    s.settled = new Promise((resolve) => (s.arrive = resolve));
     sessions.set(sys.id, s);
 
     // the console's screens: the game's canvases, and a note over the upper one
@@ -215,6 +217,10 @@ export function createPlay({ devices, stage, hud }) {
         sys.shelf.getState(meta.id).catch(() => null),
       ]);
       if (!rom) throw new Error('missing');
+      // Starting the emulator holds up the page for a moment (a fifth of a
+      // second or so), which would stall the slide and the lid, so it waits
+      // until they're done; on the GBA the start-up screen covers it.
+      await Promise.race([s.settled, new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))]);
       if (signal.aborted) return;
       const ext = meta.file.slice(meta.file.lastIndexOf('.')).toLowerCase();
       const top = device.screens.top.content.querySelector('.hh-game');
@@ -318,6 +324,7 @@ export function createPlay({ devices, stage, hud }) {
   // the game may run.
   function light(s) {
     if (sessions.get(s.sys.id) !== s) return;
+    s.arrive();
     for (const screen of Object.values(s.device.screens)) screen.el.classList.add('hh-lit');
     clearTimeout(s.bootTimer);
     const boot = s.sys.boot && !s.booted && !reduced();

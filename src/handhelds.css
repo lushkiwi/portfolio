@@ -81,8 +81,9 @@
   animation: hh-shine 0.6s ease-in-out 0.95s forwards;
 }
 .hh-boot i {
-  width: 0;
+  width: 140px;
   height: 3px;
+  transform: scaleX(0);
   border-radius: 2px;
   background: #4a3db8;
   opacity: 0.55;
@@ -103,7 +104,7 @@
 }
 @keyframes hh-rule {
   to {
-    width: 140px;
+    transform: none;
   }
 }
 @keyframes hh-boot-out {

@@ -828,14 +828,12 @@ const pivot = new THREE.Vector3();
 const qSlide = new THREE.Quaternion();
 const UP = new THREE.Vector3(0, 1, 0);
 // Place a console o slots from the front of the row: off to the side, turned
-// in toward the middle and set back a little, like cards in a fan. Returns
-// whether it's anywhere near the window.
+// in toward the middle and set back a little, like cards in a fan.
 function onStage(obj, o) {
   const k = clamp(o, -1.5, 1.5);
   obj.position.x += o * SPACING;
   obj.position.z -= Math.abs(k) * 80;
   obj.quaternion.premultiply(qSlide.setFromAxisAngle(UP, -k * 0.55));
-  return Math.abs(o) < 1.45;
 }
 
 function frame(now) {
@@ -900,7 +898,10 @@ function frame(now) {
   qOffset.setFromEuler(eOffset);
   rig.quaternion.slerpQuaternions(qClosed, qOpen, poseK).premultiply(qOffset);
   rig.position.set(0, Math.sin(t * 0.9) * 2.4 * idle * motion, 0);
-  rig.visible = onStage(rig, 0 - stage.pos);
+  // Kept drawn even off to the side: hiding its screens and showing them
+  // again would mean laying them all out and drawing them afresh, right as
+  // the 3DS slides back in. Off-screen it costs next to nothing.
+  onStage(rig, 0 - stage.pos);
 
   // the GBA and the DS: tilting a little with the pointer until a game runs
   for (const [id, c] of Object.entries(consoles)) {
@@ -914,7 +915,7 @@ function frame(now) {
       if (c.open === 1) play.settled(id);
     }
     c.setPower(play.has(id) && c.open > 0.4);
-    c.rig.visible = (play.has(id) || id === stage.to || id === stage.from) && Math.abs(o) < 1.45;
+    c.rig.visible = play.has(id) || id === stage.to || id === stage.from;
     if (!c.rig.visible) continue;
     eOffset.set(pointerSm.y * 0.07 * motion, pointerSm.x * 0.12 * motion, 0);
     c.rig.quaternion.slerpQuaternions(c.poseShut, c.pose, ease(c.open)).premultiply(qOffset.setFromEuler(eOffset));
@@ -966,6 +967,17 @@ function frame(now) {
   cssRenderer.render(scene, camera);
 }
 requestAnimationFrame(frame);
+
+// Get the GBA and the DS ready to draw while nothing else is going on: their
+// shaders compiled and their printed details on the graphics card. Otherwise
+// that happens on the first frames of the first slide to each, and stalls it.
+setTimeout(() => {
+  for (const c of Object.values(consoles)) c.rig.visible = true; // the next frame puts these back
+  renderer.compileAsync(scene, camera).catch(() => {});
+  scene.traverse((o) => {
+    for (const m of [o.material].flat()) if (m?.map) renderer.initTexture(m.map);
+  });
+}, 1200);
 
 // Debug handle for poking at the scene from the console.
 if (import.meta.env.DEV) {

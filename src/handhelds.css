@@ -1,0 +1,202 @@
+/* ── the GBA's and the DS Lite's screens (handhelds.js; layout px) ────────── */
+.hh-screen {
+  background: #050506;
+  overflow: hidden;
+  border-radius: 1px;
+  backface-visibility: hidden;
+  font-family: var(--ui-font);
+  color: rgba(255, 255, 255, 0.82);
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* Dark until the console has arrived and opened or come on (hh-lit, from
+   play.js), then lit with a quick flash of the backlight. */
+.hh-content {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.hh-lit .hh-content {
+  opacity: 1;
+  transition: none;
+}
+.hh-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse 80% 90% at 50% 50%, #fff, #dfe3ee);
+}
+.hh-lit .hh-flash {
+  animation: hh-flash 0.55s ease-out;
+}
+@keyframes hh-flash {
+  0% {
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* The GBA's start-up, the first time it comes on with a game: the game's
+   name drops onto a pale screen, a rule draws under it and a shine crosses
+   it, then it fades into the game (play.js waits BOOT_MS for it). */
+.hh-boot {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: #f1f0f6;
+  animation: hh-boot-out 0.35s ease 1.35s forwards;
+}
+.hh-boot b {
+  position: relative;
+  max-width: 86%;
+  padding: 0 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 34px;
+  line-height: 1.2;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.01em;
+  color: #4a3db8;
+  animation: hh-drop 0.75s cubic-bezier(0.3, 1.45, 0.55, 1) 0.1s both;
+}
+.hh-boot b::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 35%, rgba(255, 255, 255, 0.9) 50%, transparent 65%);
+  transform: translateX(-110%);
+  animation: hh-shine 0.6s ease-in-out 0.95s forwards;
+}
+.hh-boot i {
+  width: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: #4a3db8;
+  opacity: 0.55;
+  animation: hh-rule 0.45s ease-out 0.7s forwards;
+}
+@keyframes hh-drop {
+  from {
+    transform: translateY(-170px);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes hh-shine {
+  to {
+    transform: translateX(110%);
+  }
+}
+@keyframes hh-rule {
+  to {
+    width: 140px;
+  }
+}
+@keyframes hh-boot-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+.hh-game {
+  position: absolute;
+  inset: 0;
+}
+.hh-gba-game {
+  display: block;
+  width: 360px;
+  height: 240px;
+  image-rendering: pixelated;
+  pointer-events: none; /* not a touch screen */
+  outline: none;
+}
+.hh-glare {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(118deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.02) 30%, transparent 42%);
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.4);
+}
+
+/* starting: a spinner over the dark screen until the game draws */
+.hh-note {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: #08080c;
+  transition: opacity 0.35s ease;
+}
+.hh-note p {
+  margin: 0;
+  max-width: 80%;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hh-spin {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.16);
+  border-top-color: rgba(255, 255, 255, 0.85);
+  animation: hh-spin 0.9s linear infinite;
+}
+@keyframes hh-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.hh-ready .hh-note {
+  opacity: 0;
+  pointer-events: none;
+}
+.hh-ready .hh-spin {
+  animation: none;
+}
+
+/* paused in front (a dialog is up, or the tab was hidden) */
+.hh-pause {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+.hh-pause p {
+  margin: 0;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.6);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.hh-paused .hh-pause {
+  opacity: 1;
+}

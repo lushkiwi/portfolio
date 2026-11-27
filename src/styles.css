@@ -173,7 +173,249 @@ body {
   }
 }
 
-/* ── stylus pointer ───────────────────────────────────────────────────────── */
+/* ── games on the other handhelds (play.js) ─────────────────────────────── */
+/* away from the 3DS, its own hint and lid button step aside */
+#hud.away .hint {
+  opacity: 0;
+}
+#hud.away #close-btn {
+  display: none;
+}
+.switcher,
+.gamebar-row {
+  display: flex;
+  pointer-events: auto;
+  background: rgba(22, 22, 28, 0.78);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  overflow: hidden;
+  touch-action: manipulation;
+}
+.switcher {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 340px);
+}
+.switcher[hidden],
+.gamebar[hidden],
+.hud-toast[hidden] {
+  display: none;
+}
+.switcher-item,
+.gamebar-btn {
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.62);
+  background: none;
+  border: 0;
+  height: 32px;
+  padding: 0 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s;
+}
+.switcher-item + .switcher-item,
+.gamebar-btn + .gamebar-btn {
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+}
+.switcher-item {
+  min-width: 0;
+}
+.switcher-item span {
+  min-width: 0;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.45);
+}
+.switcher-item.is-on {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+}
+.switcher-item.is-on span {
+  color: rgba(255, 255, 255, 0.75);
+}
+.switcher-busy {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-top-color: #fff;
+  animation: hh-spin 0.9s linear infinite;
+}
+.switcher-item:hover,
+.gamebar-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+.switcher-item:focus-visible,
+.gamebar-btn:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -3px;
+}
+
+/* under a game: back, save and load state, restart, close, and its keys */
+.gamebar {
+  position: absolute;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+}
+.gamebar-btn {
+  height: 36px;
+  color: rgba(255, 255, 255, 0.8);
+}
+.gamebar-btn svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.gamebar-back {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+}
+.gamebar-close:hover:not(:disabled) {
+  color: #ffb0b0;
+}
+.gamebar-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.gamebar-keys {
+  margin: 0;
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.45);
+  text-shadow: 0 0 6px #000, 0 0 14px #000;
+}
+
+.hud-toast {
+  position: absolute;
+  left: 50%;
+  top: calc(max(14px, env(safe-area-inset-top)) + 46px);
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #fff;
+  background: rgba(22, 22, 28, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  white-space: nowrap;
+  transition: opacity 0.3s ease;
+}
+.hud-toast.is-out {
+  opacity: 0;
+}
+
+.hud-modal {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  pointer-events: auto;
+  background: rgba(4, 4, 8, 0.5);
+  z-index: 2;
+}
+.hud-dialog {
+  width: min(360px, 100%);
+  padding: 20px 20px 16px;
+  border-radius: 18px;
+  color: rgba(255, 255, 255, 0.7);
+  background: #1c1c25;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.hud-dialog-text p {
+  margin: 0 0 8px;
+}
+.hud-dialog-text p:first-child {
+  font-size: 16px;
+  color: #fff;
+}
+.hud-dialog-text b {
+  color: #fff;
+}
+.hud-dialog-btns {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+.hud-dialog-btns button {
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #fff;
+  background: rgba(255, 255, 255, 0.06);
+  cursor: pointer;
+}
+.hud-dialog-btns button.is-primary {
+  color: #15151b;
+  background: #fff;
+  border-color: #fff;
+}
+.hud-dialog-btns button:focus-visible {
+  outline: 2px solid #8ab4ff;
+  outline-offset: 2px;
+}
+
+@media (max-width: 720px) {
+  /* below the zoom and lid buttons, not between them */
+  .switcher {
+    top: calc(max(14px, env(safe-area-inset-top)) + 46px);
+    max-width: calc(100vw - 24px);
+  }
+  .hud-toast {
+    top: calc(max(14px, env(safe-area-inset-top)) + 92px);
+  }
+  .switcher-item span {
+    max-width: 90px;
+  }
+}
+@media (max-width: 560px) {
+  .gamebar-btn:not(.gamebar-back) span {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  .switcher-item {
+    height: 38px;
+  }
+  .gamebar-btn {
+    height: 42px;
+  }
+}
+
+/* ── stylus pointer ─────────────────────────────────────────────────────── */
 /* While the stylus (src/stylus.js) is showing it is the pointer everywhere. */
 .has-stylus,
 .has-stylus * {

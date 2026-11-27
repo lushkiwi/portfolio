@@ -218,6 +218,28 @@
   background: #d5f3df;
   box-shadow: inset 0 0 0 1px #9fdcb5;
 }
+/* the game that's in its handheld right now */
+.gb-tag.gb-tag-in {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #3b2f9e;
+  background: #e3defc;
+  box-shadow: inset 0 0 0 1px #b9aef3;
+}
+.gb-nds .gb-tag.gb-tag-in {
+  color: #1f5a85;
+  background: #d9ebf8;
+  box-shadow: inset 0 0 0 1px #a3c9e6;
+}
+.gb-tag-in svg {
+  width: 8px;
+  height: 8px;
+}
+.gb-kicker.gb-kicker-in {
+  color: #fff;
+  font-weight: 700;
+}
 .gb .k-cursor-on .gb-row.is-focus[data-cursor='ring']::after,
 .gb.k-cursor-on .gb-row.is-focus[data-cursor='ring']::after {
   border-radius: 11px;
@@ -330,216 +352,6 @@
   font-size: 15px;
   line-height: 19px;
   color: #555a57;
-}
-
-/* ── playing, upper screen: the game at 1.5× between black bars ── */
-.gb-black {
-  background: #000;
-}
-.gb-screen {
-  position: absolute;
-  left: 20px;
-  top: 0;
-  display: block;
-  pointer-events: none; /* the upper screen isn't a touch screen */
-  outline: none;
-  transition: filter 0.15s ease-out;
-}
-.gb-load {
-  position: absolute;
-  inset: 0;
-  display: none;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  color: #d8d4f6;
-  font-size: 15px;
-  line-height: 18px;
-}
-.gb-is-loading .gb-load {
-  display: flex;
-}
-.gb-toast {
-  position: absolute;
-  left: 50%;
-  bottom: 8px;
-  width: max-content;
-  max-width: 372px;
-  padding: 4px 12px;
-  border-radius: 13px;
-  transform: translateX(-50%);
-  background: rgba(20, 18, 40, 0.82);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16) inset;
-  color: #fff;
-  font-size: 13px;
-  line-height: 18px;
-  text-align: center;
-  text-wrap: balance; /* a long key hint takes two even lines */
-  pointer-events: none;
-  transition: opacity 0.3s;
-}
-.gb-toast[hidden] {
-  display: none;
-}
-.gb-toast.is-out {
-  opacity: 0;
-}
-/* suspended: the frame blurred and dimmed behind HOME's panel */
-.gb-is-paused .gb-screen {
-  filter: blur(2px) brightness(0.55) saturate(0.7);
-}
-.gb-susp {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(ellipse 58% 62% at 50% 56%, rgba(150, 140, 230, 0.32), rgba(60, 50, 140, 0.12) 70%, rgba(0, 0, 0, 0.25));
-}
-.gb-susp[hidden] {
-  display: none;
-}
-.gb-panel {
-  position: absolute;
-  left: 52px;
-  top: 52px;
-  width: 296px;
-  height: 160px;
-  overflow: hidden;
-  border-radius: 6px;
-  background: rgba(20, 22, 44, 0.8);
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.18) inset,
-    0 2px 6px rgba(0, 0, 0, 0.35);
-  color: #fff;
-  text-align: center;
-}
-.gb-strip {
-  height: 22px;
-  font-size: 14px;
-  line-height: 21px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.06);
-}
-.gb-cart.gb-cart-sm {
-  position: relative;
-  left: auto;
-  top: auto;
-  width: 52px;
-  height: 52px;
-  margin: 8px auto 0;
-}
-.gb-name {
-  margin: 4px 16px 0;
-  font-size: 18px;
-  line-height: 22px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.gb-foot {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 100%;
-  height: 28px;
-  font-size: 14px;
-  line-height: 28px;
-  background: rgba(0, 0, 0, 0.35);
-}
-.gb-foot .k-g {
-  width: 14px;
-  height: 14px;
-  margin-right: 5px;
-}
-
-
-/* ── suspended: HOME's menu over the frozen touch screen ── */
-.gb-menu {
-  position: absolute;
-  inset: 0;
-  padding: 14px 12px;
-  background: radial-gradient(ellipse 80% 70% at 50% 45%, rgba(40, 36, 90, 0.35), rgba(10, 10, 25, 0.55));
-}
-.gb-mgrid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  height: 100%;
-}
-.gb-m {
-  position: relative;
-  padding: 16px 4px 0;
-  border: 0;
-  border-radius: 8px;
-  font: inherit;
-  font-size: 14px;
-  line-height: 17px;
-  color: #262928;
-  background: linear-gradient(#fff, #f6f6f4 60%, #e7e7e3);
-  box-shadow:
-    0 0 0 1px #c9cbc7,
-    0 2px 0 1px #b5b6b2,
-    0 4px 10px rgba(0, 0, 0, 0.3);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-.gb-m > svg,
-.gb-m > .k-g-close {
-  width: 30px;
-  height: 30px;
-  color: var(--gb-plum);
-}
-.gb-m > .k-g-close svg {
-  width: 100%;
-  height: 100%;
-}
-.gb-m > .k-g:not(.k-g-close) {
-  position: absolute;
-  right: 7px;
-  top: 7px;
-  width: 15px;
-  height: 15px;
-  color: #8a8e8b;
-}
-.gb-m > .k-g svg {
-  width: 100%;
-  height: 100%;
-}
-.gb-m.gb-m-go {
-  color: #fff;
-  background: linear-gradient(#7d72dd, var(--gb-plum));
-  box-shadow:
-    0 0 0 1px rgba(0, 0, 0, 0.25),
-    0 2px 0 1px rgba(0, 0, 0, 0.25),
-    0 4px 10px rgba(0, 0, 0, 0.3);
-}
-.gb-m.gb-m-go > svg {
-  color: #fff;
-}
-.gb-m.gb-m-close > .k-g-close {
-  color: #555a57;
-  --k-glyph-ink: #fff;
-}
-.gb-m:active,
-.gb-m.is-pressed {
-  transform: translateY(1px);
-  filter: brightness(0.94);
-}
-.gb-m.is-disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-.gb.k-cursor-on .gb-m.is-focus[data-cursor='ring']::after,
-.gb .k-cursor-on .gb-m.is-focus[data-cursor='ring']::after {
-  border-radius: 10px;
-}
-/* the GBA's face, dimmed behind it */
-.gb-is-paused .gb-pad,
-.gb-is-paused .gb-face {
-  filter: blur(2px) brightness(0.5) saturate(0.7);
 }
 
 /* ── Controls: the game keys, over the touch screen, above the light bar ── */

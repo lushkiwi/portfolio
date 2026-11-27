@@ -3,6 +3,8 @@ import { CSS3DRenderer, CSS3DObject } from 'three/addons/renderers/CSS3DRenderer
 import '@fontsource-variable/nunito';
 import './styles.css';
 import { createDevice, SPEC, SHELL_COLORS } from './device.js';
+import { createGba, createDsLite } from './handhelds.js';
+import { createPlay } from './play.js';
 import { studioEnvironment } from './materials.js';
 import { initStylus } from './stylus.js';
 import { buttonFor, keyOf } from './os/keymap.js';
@@ -39,6 +41,14 @@ renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.toneMappingExposure = 1;
 
 const cssRenderer = new CSS3DRenderer({ element: document.getElementById('css3d') });
+// The 3D layer never scrolls. Focusing something inside it (an emulator focuses
+// its canvas as it starts, maybe while its console is still off to the side)
+// would scroll it to bring that into view, and slide every screen off its
+// console.
+cssRenderer.domElement.addEventListener('scroll', (e) => {
+  e.currentTarget.scrollLeft = 0;
+  e.currentTarget.scrollTop = 0;
+});
 
 const scene = new THREE.Scene();
 scene.environment = studioEnvironment(renderer);
@@ -73,6 +83,28 @@ scene.add(rig);
 
 const savedShell = store.get('shell');
 if (savedShell && SHELL_COLORS.some((c) => c.hex === savedShell)) device.setShellColor(savedShell);
+
+// ── the other handhelds ──────────────────────────────────────────────────────
+// A GBA and a DS Lite wait in a row to the right of the 3DS. Starting a game
+// on one (play.js) slides the row along until that console is in front, and
+// going back slides the 3DS back in. stage.pos is where the row is, in slots.
+const SLOT = { '3ds': 0, gba: 1, nds: 2 };
+const SPACING = 300; // mm between neighbours: one is off screen while the next is in front
+const consoles = { gba: createGba(), nds: createDsLite() };
+for (const c of Object.values(consoles)) scene.add(c.rig);
+const deviceOf = (id) => (id === '3ds' ? device : consoles[id]);
+const stage = {
+  to: '3ds',
+  from: '3ds',
+  pos: 0,
+  a: 0,
+  b: 0,
+  t: 1,
+  go: (id) => goTo(id),
+  // the console is in front and has opened (the DS) or come on (the GBA)
+  settled: (id) => stage.to === id && consoles[id]?.open === 1,
+};
+const atHome = () => stage.to === '3ds';
 
 // soft contact shadow under the closed console
 const shadowTex = (() => {
@@ -235,6 +267,7 @@ function resize() {
   // On a phone held upright the screens matter more than the console's edges.
   dist.open = fitDist(narrow ? 62 : 92, 108);
   dist.focus = fitDist(narrow ? 61 : 86, 93);
+  for (const c of Object.values(consoles)) c.dist = fitDist(...(narrow ? c.fitNarrow : c.fit));
   clampView();
   fitScreens();
 }
@@ -242,6 +275,7 @@ window.addEventListener('resize', resize);
 resize();
 
 // ── HUD ──────────────────────────────────────────────────────────────────────
+const hud = document.getElementById('hud');
 const hint = document.getElementById('hint');
 const closeBtn = document.getElementById('close-btn');
 const coarse = window.matchMedia('(pointer: coarse)').matches;
@@ -257,6 +291,28 @@ function setHint(mode) {
 }
 setHint('closed');
 initStylus();
+
+// ── games on the other handhelds, and the stage that brings them in ──────────
+const play = createPlay({ devices: consoles, stage, hud });
+function goTo(id) {
+  if (id === stage.to || !(id in SLOT)) return;
+  padRelease();
+  drag = null;
+  padPointer = null;
+  stage.from = stage.to;
+  stage.to = id;
+  stage.a = stage.pos;
+  stage.b = SLOT[id];
+  stage.t = reducedMotion ? 1 : 0;
+  if (reducedMotion) stage.pos = stage.b;
+  resetView();
+  canvas.style.cursor = '';
+  hud.classList.toggle('away', id !== '3ds');
+  play.staged(id);
+  redraw.force = true;
+}
+// something in front is playing a game: it holds still and has the buttons
+const playingNow = () => (atHome() ? os.padActive : play.live(stage.to));
 
 // ── the on-screen system ─────────────────────────────────────────────────────
 const os = new OS({
@@ -284,6 +340,8 @@ const os = new OS({
     // the 3D depth slider, 0..1
     getDepth: () => depth.v,
     setDepth: (v) => setDepth(v),
+    // the game players' games, which play on the other handhelds (play.js)
+    games: play.games,
   },
 });
 
@@ -392,7 +450,7 @@ window.addEventListener(
   'touchstart',
   (e) => {
     // two thumbs on a game are playing it, not zooming
-    if (e.touches.length !== 2 || os.padActive) return;
+    if (e.touches.length !== 2 || playingNow()) return;
     pinch = twoFingers(e);
     drag = null;
     depth.dragging = false;
@@ -484,7 +542,7 @@ function setDepth(v) {
 // ── input ────────────────────────────────────────────────────────────────────
 const PRESS_FOR = { left: 'dpad', right: 'dpad', up: 'dpad', down: 'dpad', a: 'a', b: 'b', x: 'x', y: 'y', l: 'l', r: 'r', home: 'home', start: 'start', select: 'select' };
 function act(action, button) {
-  if (!state.screensOn) return;
+  if (!state.screensOn || !atHome()) return;
   device.press(button || PRESS_FOR[action]);
   if (action === 'select') return;
   const handled = os.input(action === 'start' ? 'a' : action);
@@ -508,24 +566,27 @@ const KEYS = {
   y: 'y',
 };
 // While an app is playing a game (ui.pad), its game keys (keymap.js) are held
-// buttons instead: down on keydown, up on keyup, and Esc goes HOME.
+// buttons instead: down on keydown, up on keyup, and Esc goes HOME. The same
+// goes for a game on the GBA or the DS, where Esc goes back to the 3DS.
 const PAD_BUTTONS = new Set(['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select']);
 
 // Every key, pointer or touch control holding a button down, by where it came
-// from, so the same button held two ways is only let go when both let go.
-const held = new Map(); // source → { button, part }
+// from, so the same button held two ways is only let go when both let go. A
+// button belongs to the console in front when it went down.
+const held = new Map(); // source → { button, part, dev }
+const sendHold = (dev, button, down) => (dev === '3ds' ? os.hold(button, down) : play.hold(button, down));
 function padDown(source, button, part = PRESS_FOR[button]) {
   if (held.has(source)) padUp(source);
-  held.set(source, { button, part });
-  device.hold(part, true);
-  os.hold(button, true);
+  held.set(source, { button, part, dev: stage.to });
+  deviceOf(stage.to).hold(part, true);
+  sendHold(stage.to, button, true);
 }
 function padUp(source) {
   const h = held.get(source);
   if (!h) return;
   held.delete(source);
-  device.hold(h.part, false);
-  os.hold(h.button, false);
+  deviceOf(h.dev).hold(h.part, false);
+  sendHold(h.dev, h.button, false);
 }
 function padRelease() {
   for (const source of [...held.keys()]) padUp(source);
@@ -533,10 +594,38 @@ function padRelease() {
 window.addEventListener('blur', padRelease);
 document.addEventListener('visibilitychange', () => document.hidden && padRelease());
 
-window.addEventListener('keyup', (e) => padUp(`key:${keyOf(e)}`));
+let escBack = false; // the Esc that left a game is still down
+window.addEventListener('keyup', (e) => {
+  if (e.key === 'Escape') escBack = false;
+  padUp(`key:${keyOf(e)}`);
+});
 window.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (os.padActive && state.screensOn && !(e.target instanceof HTMLInputElement)) {
+  // on the GBA or the DS: the game's keys, and Esc back to the 3DS
+  if (!atHome() && !(e.target instanceof HTMLInputElement)) {
+    const k = keyOf(e);
+    const button = buttonFor(k);
+    if (button) {
+      e.preventDefault();
+      if (!e.repeat && play.live(stage.to)) padDown(`key:${k}`, button);
+      return;
+    }
+    if (k === 'Escape') {
+      e.preventDefault();
+      if (!e.repeat) {
+        escBack = true;
+        goTo('3ds');
+      }
+      return;
+    }
+  }
+  // an Esc held down to leave a game mustn't go on to work the 3DS (B, then
+  // the lid) once it's back in front
+  if (e.key === 'Escape' && escBack && e.repeat) {
+    e.preventDefault();
+    return;
+  }
+  if (atHome() && os.padActive && state.screensOn && !(e.target instanceof HTMLInputElement)) {
     const k = keyOf(e);
     const button = buttonFor(k);
     if (button) {
@@ -550,7 +639,7 @@ window.addEventListener('keydown', (e) => {
       return;
     }
   }
-  if (e.key === 'Escape' && os.escIsHome && state.screensOn && !e.repeat) {
+  if (e.key === 'Escape' && atHome() && os.escIsHome && state.screensOn && !e.repeat) {
     e.preventDefault();
     act('home');
     return;
@@ -564,7 +653,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   const action = KEYS[e.key] || KEYS[e.key.toLowerCase()];
-  if (!action) return;
+  if (!action || !atHome()) return;
   if (state.target === 0 && state.p < 0.05) {
     if (action === 'a') {
       e.preventDefault();
@@ -582,10 +671,12 @@ function pick(e) {
   const r = canvas.getBoundingClientRect();
   ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   raycaster.setFromCamera(ndc, camera);
-  return raycaster.intersectObjects(device.targets, false)[0] || null;
+  // only the console in front, once it has arrived
+  if (stage.t < 1) return null;
+  return raycaster.intersectObjects(deviceOf(stage.to).targets, false)[0] || null;
 }
 function dirFromHit(hit) {
-  const local = device.group.worldToLocal(hit.point.clone());
+  const local = deviceOf(stage.to).group.worldToLocal(hit.point.clone());
   const c = hit.object.userData.center || hit.object.parent.userData.center;
   const dx = local.x - c.x;
   const dz = local.z - c.z;
@@ -600,7 +691,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'mouse') return;
   const hit = pick(e);
   const closed = state.target === 0;
-  const clickable = hit && (closed || (state.screensOn && hit.object.userData.action));
+  const clickable = hit && (atHome() ? closed || (state.screensOn && hit.object.userData.action) : play.live(stage.to) && hit.object.userData.action);
   canvas.style.cursor = clickable ? 'pointer' : '';
 });
 // Dragging anything that isn't a control moves the view. A press on the closed
@@ -617,6 +708,23 @@ function startDrag(e, tap) {
 canvas.addEventListener('pointerdown', (e) => {
   if (pinch || (e.pointerType === 'mouse' && e.button !== 0)) return;
   const hit = pick(e);
+  // the GBA or the DS: its buttons play the game; anything else moves the view
+  if (!atHome()) {
+    const { action, button } = hit ? hit.object.userData : {};
+    const padAction = action === 'dir' ? dirFromHit(hit) : action;
+    if (play.live(stage.to) && PAD_BUTTONS.has(padAction)) {
+      padDown(`ptr:${e.pointerId}`, padAction, button);
+      padPointer = { id: e.pointerId, object: hit.object, button };
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {
+        /* gone already: its pointerup will still let go */
+      }
+    } else {
+      startDrag(e, null);
+    }
+    return;
+  }
   if (state.target === 0) {
     startDrag(e, hit ? openLid : null);
     return;
@@ -705,7 +813,7 @@ for (const s of [topScreen, botScreen]) {
 }
 
 // ── frame loop ───────────────────────────────────────────────────────────────
-// While a game is playing (os.padActive) the emulator shares this thread, so
+// While a game is playing (playingNow) the emulator shares this thread, so
 // the console holds still: the pointer stops tilting it, and the scene is only
 // drawn again when something on it moves (a button, the lid, the camera), or
 // a few times a second regardless, in case something else changed (redraw is
@@ -717,6 +825,18 @@ let t = 0;
 const qOffset = new THREE.Quaternion();
 const eOffset = new THREE.Euler();
 const pivot = new THREE.Vector3();
+const qSlide = new THREE.Quaternion();
+const UP = new THREE.Vector3(0, 1, 0);
+// Place a console o slots from the front of the row: off to the side, turned
+// in toward the middle and set back a little, like cards in a fan. Returns
+// whether it's anywhere near the window.
+function onStage(obj, o) {
+  const k = clamp(o, -1.5, 1.5);
+  obj.position.x += o * SPACING;
+  obj.position.z -= Math.abs(k) * 80;
+  obj.quaternion.premultiply(qSlide.setFromAxisAngle(UP, -k * 0.55));
+  return Math.abs(o) < 1.45;
+}
 
 function frame(now) {
   const dt = Math.min(Math.max(now - lastTime, 0) / 1000, 0.05);
@@ -738,7 +858,12 @@ function frame(now) {
     }
   }
   state.focus = lerp(state.focus, state.focusTarget, 1 - Math.exp(-dt * 5));
-  const playing = os.padActive;
+  // the row of consoles sliding along
+  if (stage.t < 1) {
+    stage.t = Math.min(1, stage.t + dt / 1.1);
+    stage.pos = lerp(stage.a, stage.b, ease(stage.t));
+  }
+  const playing = playingNow();
   pointerSm.lerp(playing ? still : pointer, 1 - Math.exp(-dt * 4));
 
   const poseK = ease(clamp01(state.p / 0.72));
@@ -747,7 +872,7 @@ function frame(now) {
   const motion = reducedMotion ? 0 : 1;
 
   device.setLidAngle(lidK * SPEC.OPEN_ANGLE);
-  const buttonsMoved = device.update(dt);
+  let buttonsMoved = device.update(dt);
 
   // the rig rotates about whatever point should stay centred on screen:
   // the middle of the closed console, or the hinge line once it is open
@@ -774,9 +899,34 @@ function frame(now) {
   }
   qOffset.setFromEuler(eOffset);
   rig.quaternion.slerpQuaternions(qClosed, qOpen, poseK).premultiply(qOffset);
-  rig.position.y = Math.sin(t * 0.9) * 2.4 * idle * motion;
+  rig.position.set(0, Math.sin(t * 0.9) * 2.4 * idle * motion, 0);
+  rig.visible = onStage(rig, 0 - stage.pos);
 
-  view.base = lerp(dist.closed, lerp(dist.open, dist.focus, state.focus), poseK);
+  // the GBA and the DS: tilting a little with the pointer until a game runs
+  for (const [id, c] of Object.entries(consoles)) {
+    const o = SLOT[id] - stage.pos;
+    // In front, once it has arrived, the DS opens and the GBA comes on; it
+    // shuts again as it leaves. play.js starts the game once it's settled.
+    const want = stage.to === id && stage.t === 1 ? 1 : 0;
+    if (c.open !== want) {
+      c.open = reducedMotion ? want : want ? Math.min(1, c.open + dt / c.openTime) : Math.max(0, c.open - dt / 0.45);
+      c.setOpen(ease(c.open));
+      if (c.open === 1) play.settled(id);
+    }
+    c.setPower(play.has(id) && c.open > 0.4);
+    c.rig.visible = (play.has(id) || id === stage.to || id === stage.from) && Math.abs(o) < 1.45;
+    if (!c.rig.visible) continue;
+    eOffset.set(pointerSm.y * 0.07 * motion, pointerSm.x * 0.12 * motion, 0);
+    c.rig.quaternion.slerpQuaternions(c.poseShut, c.pose, ease(c.open)).premultiply(qOffset.setFromEuler(eOffset));
+    c.rig.position.set(0, 0, 0);
+    onStage(c.rig, o);
+    if (c.update(dt)) buttonsMoved = true;
+  }
+
+  // the camera frames whichever console is in front, blending on the way
+  const bases = [lerp(dist.closed, lerp(dist.open, dist.focus, state.focus), poseK), consoles.gba.dist, consoles.nds.dist];
+  const slot = Math.min(bases.length - 2, Math.floor(stage.pos));
+  view.base = lerp(bases[slot], bases[slot + 1], stage.pos - slot);
   clampView();
   const viewK = 1 - Math.exp(-dt * (pinch || drag ? 40 : 14));
   view.zoom *= Math.pow(view.tz / view.zoom, viewK);
@@ -799,13 +949,14 @@ function frame(now) {
     zoomUi.parentElement.classList.toggle('zoomed', pct > 115);
   }
 
-  shadow.material.opacity = idle * 0.9;
+  shadow.material.opacity = idle * 0.9 * clamp01(1 - Math.abs(stage.pos) * 1.5);
+  shadow.position.x = -stage.pos * SPACING;
   shadow.scale.setScalar(1 - 0.06 * Math.sin(t * 0.9) * motion);
 
   requestAnimationFrame(frame);
   if (playing) {
     const q = rig.quaternion;
-    const sig = [camera.position.x, camera.position.y, camera.position.z, q.x, q.y, q.z, q.w, rig.position.y, lidK].map((v) => v.toFixed(4)).join();
+    const sig = [camera.position.x, camera.position.y, camera.position.z, q.x, q.y, q.z, q.w, rig.position.y, lidK, stage.pos, consoles.gba.open, consoles.nds.open].map((v) => v.toFixed(4)).join();
     if (sig === redraw.sig && !buttonsMoved && !redraw.force && now - redraw.at < REDRAW_MS) return;
     redraw.sig = sig;
   }
@@ -818,7 +969,7 @@ requestAnimationFrame(frame);
 
 // Debug handle for poking at the scene from the console.
 if (import.meta.env.DEV) {
-  window.__console = { state, device, os, openLid, closeLid, act, view, zoomAt, panBy, resetView, lcd };
+  window.__console = { state, device, os, openLid, closeLid, act, view, zoomAt, panBy, resetView, lcd, stage, goTo, play, consoles, scene, camera };
   // ?open&zoom=2&app=1 sets up a state on devices that can't be scripted
   const q = new URLSearchParams(location.search);
   if (q.has('open')) openLid();

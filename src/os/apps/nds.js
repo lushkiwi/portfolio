@@ -1,13 +1,8 @@
-// DS Player: play your own Nintendo DS games on the console (the shared player
-// is player.js; the emulator, nds-emu.js).
-//
-// Playing, the console is a DS, the way a 3DS plays DS games: the DS's upper
-// screen fills the upper LCD's height at 1.25× (its 256×192 is 320×240 of the
-// 400×240, between black bars) and its touch screen fills the touch screen
-// exactly (256×192 at 1.25× is 320×240). Tap or drag on it with a finger or the
-// mouse. The console's buttons (or the keyboard) are the DS's: D-pad or Circle
-// Pad, A B X Y, L R, Start, Select. HOME suspends the game into HOME's menu
-// (save states, restart, the game keys).
+// DS Player: play your own Nintendo DS games (the shared player is player.js;
+// the emulator, nds-emu.js). A game plays on a DS Lite that slides in beside
+// the 3DS (handhelds.js, play.js): both of its screens, at 1.25× (256×192 is
+// 320×240 layout px), its own buttons or the keyboard, and a finger or the
+// mouse on its touch screen as the stylus.
 import { esc } from '../ui.js';
 import { player } from './player.js';
 import { openShelf } from './player-store.js';
@@ -24,41 +19,38 @@ const CARD =
 export const mount = player({
   id: 'nds',
   name: 'DS Player',
+  short: 'DS',
+  device: 'DS Lite',
   // DS cards go up to 512 MB
   shelf: openShelf('ds-player', { extensions: ['.nds'], maxRom: 512 * 1024 * 1024 }),
   exts: '.nds',
   typeHelp: 'Use a .nds file.',
   welcome: {
     title: 'Bring your own games',
-    text: 'Add a Nintendo DS game from this device. It runs right here in your browser, both screens and touch, and is never uploaded.',
+    text: 'Add a Nintendo DS game from this device. It plays on a DS Lite right here in your browser, both screens and touch, and is never uploaded.',
   },
   cart: CARD,
   buttons: ['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select'],
   maxSave: 16 * 1024 * 1024, // the biggest DS saves are 8 MB
-  touchHint: 'Tap the touch screen to touch. HOME: save states and more',
-  screen: (meta) => `<canvas class="gb-screen nd-top" width="${W}" height="${H}" aria-label="${esc(meta.name)}"></canvas>`,
-  start: ({ top, bottom, ...opts }) => start({ top: top.querySelector('.nd-top'), bottom: bottom.querySelector('.nd-touch'), ...opts }),
-  view,
+  touchHint: 'Tap the DS Lite’s buttons to play, and its lower screen to touch',
+  screens: (meta) => ({
+    top: `<canvas class="nd-screen" width="${W}" height="${H}" aria-label="${esc(meta.name)}"></canvas>`,
+    bottom: `<canvas class="nd-screen nd-touch" width="${W}" height="${H}" aria-label="Touch screen"></canvas>`,
+  }),
+  start: ({ top, bottom, ...opts }) => start({ top: top.querySelector('canvas'), bottom: bottom.querySelector('canvas'), ...opts }),
+  attach,
 });
 
-function view({ bottom, ui, live, game }) {
-  bottom.innerHTML = `
-    <div class="k-layer gb-black"></div>
-    <canvas class="nd-touch" width="${W}" height="${H}" aria-label="Touch screen"></canvas>`;
-  ui.nav(bottom, { items: '.none', cursor: 'none' });
-
-  // the stylus: one finger (or the mouse) at a time, in the DS's own pixels
+// The stylus: one finger (or the mouse) at a time on the lower screen, in the
+// DS's own pixels.
+function attach({ bottom, game, live, on }) {
   const screen = bottom.querySelector('.nd-touch');
   let finger = null;
-  const at = (e) => {
-    // offsetX/Y are in the canvas's own layout px (320×240), whatever the 3D
-    // transform the screens sit under
-    const x = (e.offsetX / screen.clientWidth) * W;
-    const y = (e.offsetY / screen.clientHeight) * H;
-    return [x, y];
-  };
+  // offsetX/Y are in the canvas's own layout px (320×240), whatever the 3D
+  // transform the screen sits under
+  const at = (e) => [(e.offsetX / screen.clientWidth) * W, (e.offsetY / screen.clientHeight) * H];
   const touch = (phase, e) => game()?.touch(phase, ...at(e));
-  ui.on(screen, 'pointerdown', (e) => {
+  on(screen, 'pointerdown', (e) => {
     if (!live() || finger !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
     e.preventDefault();
     finger = e.pointerId;
@@ -70,7 +62,7 @@ function view({ bottom, ui, live, game }) {
     game()?.audio();
     touch('down', e);
   });
-  ui.on(screen, 'pointermove', (e) => {
+  on(screen, 'pointermove', (e) => {
     if (e.pointerId === finger) touch('move', e);
   });
   const lift = (e) => {
@@ -78,9 +70,15 @@ function view({ bottom, ui, live, game }) {
     finger = null;
     touch('up', e);
   };
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.on(screen, type, lift);
-  ui.on(screen, 'contextmenu', (e) => e.preventDefault());
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) on(screen, type, lift);
+  on(screen, 'contextmenu', (e) => e.preventDefault());
 
-  // the game lets go of the touch itself when it pauses
-  return { lift: () => (finger = null) };
+  // the window lost the pointer, or the game is about to pause: lift the stylus
+  return {
+    lift() {
+      if (finger === null) return;
+      finger = null;
+      game()?.touch('up', 0, 0);
+    },
+  };
 }

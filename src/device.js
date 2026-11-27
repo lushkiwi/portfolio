@@ -34,7 +34,7 @@ export const SHELL_COLORS = [
 // `r` is the corner radius, or [front, back] to round the +z and -z corners
 // differently. `b` is the edge rounding, or [top, bottom]. Caps get their own
 // vertices so flat faces keep flat normals.
-function roundedSlab(w, d, h, r, b, arcSeg = 12, bevSeg = 5) {
+export function roundedSlab(w, d, h, r, b, arcSeg = 12, bevSeg = 5) {
   const [rf, rb] = Array.isArray(r) ? r : [r, r];
   const [bt, bb] = Array.isArray(b) ? b : [b, b];
   const B = Math.max(bt, bb);
@@ -112,7 +112,7 @@ function roundedSlab(w, d, h, r, b, arcSeg = 12, bevSeg = 5) {
 }
 
 // A round button: flat top, rounded shoulder, straight wall. Sits on y = 0.
-function domeButton(r, h, bev = 0.5, seg = 40) {
+export function domeButton(r, h, bev = 0.5, seg = 40) {
   const pts = [new THREE.Vector2(r, 0)];
   for (let j = 0; j <= 6; j++) {
     const a = ((Math.PI / 2) * j) / 6;
@@ -123,7 +123,7 @@ function domeButton(r, h, bev = 0.5, seg = 40) {
 }
 
 // A capped cylinder lying along the x axis, with softened ends.
-function barrel(r, len, bev = 1, seg = 48) {
+export function barrel(r, len, bev = 1, seg = 48) {
   const pts = [new THREE.Vector2(0, -len / 2)];
   for (let j = 0; j <= 5; j++) {
     const a = ((Math.PI / 2) * j) / 5;
@@ -139,7 +139,7 @@ function barrel(r, len, bev = 1, seg = 48) {
   return geo;
 }
 
-function canvasTexture(wPx, hPx, draw) {
+export function canvasTexture(wPx, hPx, draw) {
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(wPx);
   canvas.height = Math.round(hPx);
@@ -151,10 +151,64 @@ function canvasTexture(wPx, hPx, draw) {
   return tex;
 }
 
-const LABEL_FONT = '"Helvetica Neue", Helvetica, Arial, sans-serif';
+export const LABEL_FONT = '"Helvetica Neue", Helvetica, Arial, sans-serif';
 // Markings moulded into the shell read as a paler tint of whatever colour it is.
 const ENGRAVE = 'rgba(255,225,228,0.42)';
-const GAP = 'rgba(0,0,0,0.6)'; // the dark seam around a button
+export const GAP = 'rgba(0,0,0,0.6)'; // the dark seam around a button
+
+// A printed-on detail: a transparent texture laid just over a surface.
+export const decalMat = (tex, extra = {}) =>
+  new THREE.MeshStandardMaterial({
+    map: tex,
+    transparent: true,
+    depthWrite: false,
+    roughness: 0.6,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+    ...extra,
+  });
+
+// The buttons a console can press: add(name, obj, action) makes obj (a mesh or
+// group) pressable, tagging its meshes with the action a pointer on them runs.
+// press(name) clicks one down and back up; hold(name, on) keeps it down while
+// a game holds it; update(dt) animates them and says whether any moved.
+export function buttonSet() {
+  const all = new Map();
+  return {
+    add(name, obj, action) {
+      all.set(name, { obj, baseY: obj.position.y, k: 0 });
+      obj.traverse((o) => {
+        if (o.isMesh) {
+          o.userData.action = action;
+          o.userData.button = name;
+        }
+      });
+    },
+    press(name) {
+      const p = all.get(name);
+      if (p) p.k = 1;
+    },
+    hold(name, on) {
+      const p = all.get(name);
+      if (!p) return;
+      p.held = Math.max(0, (p.held || 0) + (on ? 1 : -1));
+      if (on) p.k = 1;
+    },
+    update(dt) {
+      let moved = false;
+      for (const p of all.values()) {
+        if (p.k <= 0 && !p.held) continue;
+        // held: all the way down and still; let go: springs back up
+        p.k = p.held ? 1 : Math.max(0, p.k - dt * 7);
+        const y = p.baseY - 0.55 * Math.sin(Math.min(1, p.k) * Math.PI * 0.5);
+        if (y !== p.obj.position.y) moved = true;
+        p.obj.position.y = y;
+      }
+      return moved;
+    },
+  };
+}
 
 // ── the console ──────────────────────────────────────────────────────────────
 
@@ -189,21 +243,9 @@ export function createDevice() {
   };
   const shellMats = [mat.gloss, mat.satin, mat.button];
 
-  const decalMat = (tex, extra = {}) =>
-    new THREE.MeshStandardMaterial({
-      map: tex,
-      transparent: true,
-      depthWrite: false,
-      roughness: 0.6,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
-      ...extra,
-    });
-
   const group = new THREE.Group();
   const targets = []; // meshes the pointer can hit
-  const pressables = new Map();
+  const buttons = buttonSet();
   const lit = []; // lights that come on with the power
 
   const add = (parent, geo, material, x = 0, y = 0, z = 0) => {
@@ -213,15 +255,7 @@ export function createDevice() {
     return m;
   };
   const flat = (geo) => geo.rotateX(-Math.PI / 2); // lie a plane on the xz plane, facing up
-  const pressable = (name, obj, action) => {
-    pressables.set(name, { obj, baseY: obj.position.y, k: 0 });
-    obj.traverse((o) => {
-      if (o.isMesh) {
-        o.userData.action = action;
-        o.userData.button = name;
-      }
-    });
-  };
+  const pressable = buttons.add;
 
   // ── lower half ────────────────────────────────────────────────────────────
   // Two shells with a part line between them, like the real casing.
@@ -596,29 +630,9 @@ export function createDevice() {
       const z = lid.worldToLocal(lidPoint).z;
       return Math.min(1, Math.max(0, (z - DEPTH.z0) / (DEPTH.z1 - DEPTH.z0)));
     },
-    press(name) {
-      const p = pressables.get(name);
-      if (p) p.k = 1;
-    },
-    // hold(name, on): keep a button pushed in while a game holds it down
-    hold(name, on) {
-      const p = pressables.get(name);
-      if (!p) return;
-      p.held = Math.max(0, (p.held || 0) + (on ? 1 : -1));
-      if (on) p.k = 1;
-    },
-    // animates pressed buttons; true if any of them moved this frame
-    update(dt) {
-      let moved = false;
-      for (const p of pressables.values()) {
-        if (p.k <= 0 && !p.held) continue;
-        // held: all the way down and still; let go: springs back up
-        p.k = p.held ? 1 : Math.max(0, p.k - dt * 7);
-        const y = p.baseY - 0.55 * Math.sin(Math.min(1, p.k) * Math.PI * 0.5);
-        if (y !== p.obj.position.y) moved = true;
-        p.obj.position.y = y;
-      }
-      return moved;
-    },
+    // press(name), hold(name, on) and update(dt): see buttonSet
+    press: buttons.press,
+    hold: buttons.hold,
+    update: buttons.update,
   };
 }

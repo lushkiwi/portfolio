@@ -1,10 +1,11 @@
 // Game keys: which keyboard key holds which console button while a game is
 // playing (main.js reads them; the game players' Controls pane changes them).
 // Each player keeps its own set, remembered in this browser; the one in use
-// is whichever player started a game last (useKeys).
+// is the one for the console in front (useKeys, from play.js).
 //
 // A set maps key → button, where a key is KeyboardEvent.key, with letters in
-// lower case (keyOf). Esc is always HOME, so it can't be bound.
+// lower case (keyOf). Esc always leaves the game (back to the 3DS), so it
+// can't be bound.
 
 const DEFAULTS = {
   ArrowUp: 'up',
@@ -89,3 +90,18 @@ export const buttonFor = (key) => current[key] || null;
 // how a key is written on screen
 const NAMES = { ' ': 'Space', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Enter: 'Enter', Shift: 'Shift', Backspace: 'Backspace' };
 export const keyName = (key) => NAMES[key] || (key.length === 1 ? key.toUpperCase() : key);
+
+// how each button is named in the Controls pane and the key hint
+export const BUTTON_NAME = { up: 'Up', down: 'Down', left: 'Left', right: 'Right', a: 'A', b: 'B', x: 'X', y: 'Y', l: 'L', r: 'R', start: 'Start', select: 'Select' };
+export const HINT_NAME = { a: 'Ⓐ', b: 'Ⓑ', x: 'Ⓧ', y: 'Ⓨ', l: 'L', r: 'R', start: 'Start', select: 'Select' };
+const ARROWS = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
+const DIRS = Object.keys(ARROWS);
+
+// "arrows · Z Ⓐ · X Ⓑ · …", from a console's keys as they're set now
+export function keyHint(profile, buttons) {
+  const k = keys(profile, buttons);
+  const first = (b) => k.forButton(b).map(keyName)[0];
+  const arrows = DIRS.every((d) => k.forButton(d).includes(ARROWS[d]));
+  const parts = buttons.filter((b) => !(arrows && DIRS.includes(b)) && first(b)).map((b) => `${first(b)} ${HINT_NAME[b] || BUTTON_NAME[b]}`);
+  return [...(arrows ? ['Arrows'] : []), ...parts].join(' · ');
+}

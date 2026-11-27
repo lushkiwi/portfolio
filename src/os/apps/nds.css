@@ -24,16 +24,8 @@
   background: linear-gradient(#4a8dbd, var(--gb-plum));
 }
 
-/* ── playing, upper screen: the DS's at 1.25×, between black bars ── */
-.gb-nds .gb-screen.nd-top {
-  left: 40px;
-  width: 320px;
-  height: 240px;
-  image-rendering: pixelated;
-}
-
-/* ── playing, touch screen: the DS's, edge to edge ── */
-.nd-touch {
+/* ── on the DS Lite (handhelds.css): each screen edge to edge ── */
+.nd-screen {
   position: absolute;
   left: 0;
   top: 0;
@@ -41,11 +33,8 @@
   height: 240px;
   display: block;
   image-rendering: pixelated;
+}
+.nd-touch {
   touch-action: none;
   cursor: crosshair;
-  transition: filter 0.15s ease-out;
-}
-.gb-is-paused .nd-touch {
-  filter: blur(2px) brightness(0.45) saturate(0.7);
-  cursor: default;
 }

@@ -9,6 +9,7 @@ import { studioEnvironment } from './materials.js';
 import { initStylus } from './stylus.js';
 import { buttonFor, keyOf } from './os/keymap.js';
 import { OS } from './os/os.js';
+import { track } from './metrics.js';
 
 const DEG = Math.PI / 180;
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -358,6 +359,7 @@ function setScreens(on) {
 function openLid() {
   if (state.target === 1) return;
   state.target = 1;
+  track('lid/open', 'Opened the lid');
   resetView();
   hint.classList.add('hidden');
   canvas.style.cursor = '';

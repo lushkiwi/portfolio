@@ -29,6 +29,7 @@
 //   modal            a dialog of ours is up (it has the keyboard)
 import { keyHint, useKeys } from './os/keymap.js';
 import { esc, when, gameHue } from './os/ui.js';
+import { track } from './metrics.js';
 
 const svg = (inner) => `<svg viewBox="0 0 20 20" aria-hidden="true">${inner}</svg>`;
 const ICON = {
@@ -184,6 +185,7 @@ export function createPlay({ devices, stage, hud }) {
 
   async function start(sys, meta) {
     if (sessions.has(sys.id)) await end(sessions.get(sys.id));
+    track(`play/${sys.id}`, `Started a ${sys.id.toUpperCase()} game`);
     const device = devices[sys.id];
     const abort = new AbortController();
     // ready: its console has settled in front, so it may run; booted: the GBA

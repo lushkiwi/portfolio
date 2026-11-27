@@ -6,6 +6,7 @@
 import { contact } from '../content.js';
 // the kit first, so its CSS comes before the apps' own and they can override it
 import { UI } from './kit.js';
+import { track } from '../metrics.js';
 import { buildApps } from './apps.js';
 import { loadBest } from './apps/game.js';
 import { esc, APPLETS, SOCIAL } from './ui.js';
@@ -275,6 +276,7 @@ export class OS {
     this.ui = ui;
     ui.watchPointer();
     ui.after(220, () => [top, bottom].forEach((s) => s.parentElement.classList.remove('k-entering')));
+    track(`app/${app.id}`, `Opened ${app.title}`);
     this.ctl = app.mount({ top, bottom, ui, os: this, system: this.system, app }) || null;
     ui.app = this.ctl;
   }

@@ -7,6 +7,7 @@
 // drag, or the wheel; ◀ ▶ turn to the previous / next chapter.
 import { profile, work, education, certifications, resume } from '../../content.js';
 import { esc } from '../ui.js';
+import { track } from '../../metrics.js';
 import './resume.css';
 
 // section colours: the lime is measured; the others are picked to sit beside it
@@ -121,6 +122,7 @@ export function mount({ top, bottom, ui }) {
       cancel: 0,
       focus: 2,
     });
+    if (i === 1 || i === 2) track(`resume/${i === 1 ? 'open' : 'save'}`, `Résumé PDF: ${i === 1 ? 'opened' : 'saved'}`);
     if (i === 1) window.open(resume.pdf, '_blank', 'noopener');
     else if (i === 2) {
       // `download` saves it where the browser honours it (same origin); where it

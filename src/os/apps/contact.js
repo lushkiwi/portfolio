@@ -8,6 +8,7 @@
 import { contact } from '../../content.js';
 import { esc, ICONS, SOCIAL } from '../ui.js';
 import { onKey } from '../kit.js';
+import { track } from '../../metrics.js';
 import './contact.css';
 
 // brand badges (colour behind the white glyph) and what each channel is for
@@ -163,7 +164,9 @@ export function mount({ top, bottom, ui }) {
       e.preventDefault();
       e.stopPropagation();
       swiped = false;
+      return;
     }
+    track(`contact/${CHANNELS[cur].key}`, `Opened ${CHANNELS[cur].label}`);
   });
   onKey(slot, (action) => {
     if (action === 'left') turn(cur - 1);

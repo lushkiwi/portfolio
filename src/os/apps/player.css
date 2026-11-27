@@ -311,6 +311,14 @@
   color: #6b6f6c;
   text-align: center;
 }
+.gb-empty p.gb-tip {
+  width: 272px;
+  margin-top: -6px;
+  font-size: 12px;
+  line-height: 15px;
+  color: #8a8e8b;
+  text-wrap: balance;
+}
 .gb .k-cursor-on .gb-addbig.is-focus[data-cursor='ring']::after,
 .gb.k-cursor-on .gb-addbig.is-focus[data-cursor='ring']::after {
   border-radius: 16px;

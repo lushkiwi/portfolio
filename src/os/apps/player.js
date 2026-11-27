@@ -172,6 +172,7 @@ export function player(sys) {
               <span class="gb-addico">${ICON.plus}</span><span><b>Add a game</b><small>${esc(sys.exts)}</small></span>
             </button>
             <p>${noStorage ? 'This browser is blocking storage, so games can’t be kept.' : 'Or drop a file onto the page.<br>It stays on this device.'}</p>
+            ${noStorage ? '' : '<p class="gb-tip">Not in the file list? Games from a .zip keep the date they were made, so look near the bottom, or search by name.</p>'}
           </div>`;
       } else {
         bottom.innerHTML = `

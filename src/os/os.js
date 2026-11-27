@@ -285,6 +285,18 @@ export class OS {
     this.leave(() => this.showHome(), instant);
   }
 
+  // ── held buttons, for an app that is playing a game (ui.pad) ───────────────
+  get padActive() {
+    return this.state === 'app' && !!this.ui?.padFn && !this.ui.modal;
+  }
+  hold(button, down) {
+    if (this.padActive || !down) this.ui?.hold(button, down);
+  }
+  // the app wants Esc to be HOME even with no game running (a suspended game)
+  get escIsHome() {
+    return this.state === 'app' && !!this.ui?.escHome && !this.ui.modal;
+  }
+
   // ── input from keys and the console's own buttons ──────────────────────────
   // Returns false when nothing here wanted the action.
   input(action) {

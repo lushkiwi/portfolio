@@ -420,7 +420,8 @@ export function createDevice() {
 
   // shoulder buttons and the hinge knuckles on the lower half
   for (const s of [-1, 1]) {
-    add(group, roundedSlab(25, 5, 5.6, 2.4, 1.2), mat.button, s * 64, -3.4, -D / 2 + 1.4);
+    const shoulder = add(group, roundedSlab(25, 5, 5.6, 2.4, 1.2), mat.button, s * 64, -3.4, -D / 2 + 1.4);
+    pressable(s < 0 ? 'l' : 'r', shoulder, s < 0 ? 'l' : 'r');
     add(group, barrel(HINGE_R, 14.5, 1.8), mat.satin, s * 72.25, HINGE.y, HINGE.z);
   }
 
@@ -599,12 +600,25 @@ export function createDevice() {
       const p = pressables.get(name);
       if (p) p.k = 1;
     },
+    // hold(name, on): keep a button pushed in while a game holds it down
+    hold(name, on) {
+      const p = pressables.get(name);
+      if (!p) return;
+      p.held = Math.max(0, (p.held || 0) + (on ? 1 : -1));
+      if (on) p.k = 1;
+    },
+    // animates pressed buttons; true if any of them moved this frame
     update(dt) {
+      let moved = false;
       for (const p of pressables.values()) {
-        if (p.k <= 0) continue;
-        p.k = Math.max(0, p.k - dt * 7);
-        p.obj.position.y = p.baseY - 0.55 * Math.sin(Math.min(1, p.k) * Math.PI * 0.5);
+        if (p.k <= 0 && !p.held) continue;
+        // held: all the way down and still; let go: springs back up
+        p.k = p.held ? 1 : Math.max(0, p.k - dt * 7);
+        const y = p.baseY - 0.55 * Math.sin(Math.min(1, p.k) * Math.PI * 0.5);
+        if (y !== p.obj.position.y) moved = true;
+        p.obj.position.y = y;
       }
+      return moved;
     },
   };
 }

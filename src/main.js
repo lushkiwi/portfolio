@@ -5,6 +5,7 @@ import './styles.css';
 import { createDevice, SPEC, SHELL_COLORS } from './device.js';
 import { studioEnvironment } from './materials.js';
 import { initStylus } from './stylus.js';
+import { buttonFor, keyOf } from './os/keymap.js';
 import { OS } from './os/os.js';
 
 const DEG = Math.PI / 180;
@@ -220,7 +221,9 @@ function fitDist(halfW, halfH) {
   const t = Math.tan((FOV * DEG) / 2);
   return Math.max(halfH / t, halfW / (t * camera.aspect));
 }
+const redraw = { sig: '', at: 0, force: true }; // see the frame loop
 function resize() {
+  redraw.force = true;
   const w = window.innerWidth;
   const h = window.innerHeight;
   renderer.setSize(w, h, false);
@@ -388,7 +391,8 @@ const touchOpts = { passive: false, capture: true };
 window.addEventListener(
   'touchstart',
   (e) => {
-    if (e.touches.length !== 2) return;
+    // two thumbs on a game are playing it, not zooming
+    if (e.touches.length !== 2 || os.padActive) return;
     pinch = twoFingers(e);
     drag = null;
     depth.dragging = false;
@@ -478,7 +482,7 @@ function setDepth(v) {
 }
 
 // ── input ────────────────────────────────────────────────────────────────────
-const PRESS_FOR = { left: 'dpad', right: 'dpad', up: 'dpad', down: 'dpad', a: 'a', b: 'b', x: 'x', y: 'y', home: 'home', start: 'start', select: 'select' };
+const PRESS_FOR = { left: 'dpad', right: 'dpad', up: 'dpad', down: 'dpad', a: 'a', b: 'b', x: 'x', y: 'y', l: 'l', r: 'r', home: 'home', start: 'start', select: 'select' };
 function act(action, button) {
   if (!state.screensOn) return;
   device.press(button || PRESS_FOR[action]);
@@ -498,11 +502,59 @@ const KEYS = {
   Escape: 'b',
   Backspace: 'b',
   x: 'b',
+  c: 'x',
+  v: 'y',
   h: 'home',
   y: 'y',
 };
+// While an app is playing a game (ui.pad), its game keys (keymap.js) are held
+// buttons instead: down on keydown, up on keyup, and Esc goes HOME.
+const PAD_BUTTONS = new Set(['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select']);
+
+// Every key, pointer or touch control holding a button down, by where it came
+// from, so the same button held two ways is only let go when both let go.
+const held = new Map(); // source → { button, part }
+function padDown(source, button, part = PRESS_FOR[button]) {
+  if (held.has(source)) padUp(source);
+  held.set(source, { button, part });
+  device.hold(part, true);
+  os.hold(button, true);
+}
+function padUp(source) {
+  const h = held.get(source);
+  if (!h) return;
+  held.delete(source);
+  device.hold(h.part, false);
+  os.hold(h.button, false);
+}
+function padRelease() {
+  for (const source of [...held.keys()]) padUp(source);
+}
+window.addEventListener('blur', padRelease);
+document.addEventListener('visibilitychange', () => document.hidden && padRelease());
+
+window.addEventListener('keyup', (e) => padUp(`key:${keyOf(e)}`));
 window.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (os.padActive && state.screensOn && !(e.target instanceof HTMLInputElement)) {
+    const k = keyOf(e);
+    const button = buttonFor(k);
+    if (button) {
+      e.preventDefault();
+      if (!e.repeat) padDown(`key:${k}`, button);
+      return;
+    }
+    if (k === 'Escape') {
+      e.preventDefault();
+      act('home');
+      return;
+    }
+  }
+  if (e.key === 'Escape' && os.escIsHome && state.screensOn && !e.repeat) {
+    e.preventDefault();
+    act('home');
+    return;
+  }
   const zoomKey = { '+': 1.35, '=': 1.35, '-': 1 / 1.35, _: 1 / 1.35 }[e.key];
   if (zoomKey || e.key === '0') {
     if (e.target instanceof HTMLInputElement) return;
@@ -574,6 +626,18 @@ canvas.addEventListener('pointerdown', (e) => {
     startDrag(e, null);
     return;
   }
+  // a game holds the console's buttons for as long as they're pressed
+  const padAction = action === 'dir' ? dirFromHit(hit) : action;
+  if (os.padActive && PAD_BUTTONS.has(padAction)) {
+    padDown(`ptr:${e.pointerId}`, padAction, button);
+    padPointer = { id: e.pointerId, object: hit.object, button };
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch {
+      /* gone already: its pointerup will still let go */
+    }
+    return;
+  }
   if (action === 'depth') {
     depth.dragging = true;
     canvas.setPointerCapture(e.pointerId);
@@ -587,6 +651,22 @@ canvas.addEventListener('pointerdown', (e) => {
     act(action, button);
   }
 });
+
+// A thumb held on the D-pad or circle pad can roll to another direction.
+let padPointer = null;
+canvas.addEventListener('pointermove', (e) => {
+  if (!padPointer || e.pointerId !== padPointer.id || padPointer.object.userData.action !== 'dir') return;
+  const hit = pick(e);
+  if (!hit || hit.object.userData.button !== padPointer.button) return;
+  const dir = dirFromHit(hit);
+  if (held.get(`ptr:${e.pointerId}`)?.button !== dir) padDown(`ptr:${e.pointerId}`, dir, padPointer.button);
+});
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  canvas.addEventListener(type, (e) => {
+    padUp(`ptr:${e.pointerId}`);
+    if (padPointer?.id === e.pointerId) padPointer = null;
+  });
+}
 
 // Dragging the depth slider: follow the pointer along the slider's travel.
 function dragDepth() {
@@ -625,6 +705,13 @@ for (const s of [topScreen, botScreen]) {
 }
 
 // ── frame loop ───────────────────────────────────────────────────────────────
+// While a game is playing (os.padActive) the emulator shares this thread, so
+// the console holds still: the pointer stops tilting it, and the scene is only
+// drawn again when something on it moves (a button, the lid, the camera), or
+// a few times a second regardless, in case something else changed (redraw is
+// declared by resize(), which forces the next frame).
+const REDRAW_MS = 250;
+const still = new THREE.Vector2();
 let lastTime = performance.now();
 let t = 0;
 const qOffset = new THREE.Quaternion();
@@ -651,7 +738,8 @@ function frame(now) {
     }
   }
   state.focus = lerp(state.focus, state.focusTarget, 1 - Math.exp(-dt * 5));
-  pointerSm.lerp(pointer, 1 - Math.exp(-dt * 4));
+  const playing = os.padActive;
+  pointerSm.lerp(playing ? still : pointer, 1 - Math.exp(-dt * 4));
 
   const poseK = ease(clamp01(state.p / 0.72));
   const lidK = ease(clamp01((state.p - 0.14) / 0.86));
@@ -659,7 +747,7 @@ function frame(now) {
   const motion = reducedMotion ? 0 : 1;
 
   device.setLidAngle(lidK * SPEC.OPEN_ANGLE);
-  device.update(dt);
+  const buttonsMoved = device.update(dt);
 
   // the rig rotates about whatever point should stay centred on screen:
   // the middle of the closed console, or the hinge line once it is open
@@ -714,9 +802,17 @@ function frame(now) {
   shadow.material.opacity = idle * 0.9;
   shadow.scale.setScalar(1 - 0.06 * Math.sin(t * 0.9) * motion);
 
+  requestAnimationFrame(frame);
+  if (playing) {
+    const q = rig.quaternion;
+    const sig = [camera.position.x, camera.position.y, camera.position.z, q.x, q.y, q.z, q.w, rig.position.y, lidK].map((v) => v.toFixed(4)).join();
+    if (sig === redraw.sig && !buttonsMoved && !redraw.force && now - redraw.at < REDRAW_MS) return;
+    redraw.sig = sig;
+  }
+  redraw.force = false;
+  redraw.at = now;
   renderer.render(scene, camera);
   cssRenderer.render(scene, camera);
-  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 

@@ -11,6 +11,8 @@ import { mountProject } from './apps/project.js';
 import { mountPredictor } from './apps/predictor.js';
 import { mount as mountContact } from './apps/contact.js';
 import { mount as mountGame } from './apps/game.js';
+import { mount as mountGba } from './apps/gba.js';
+import { mount as mountNds } from './apps/nds.js';
 import { mount as mountSettings } from './apps/settings.js';
 
 export function buildApps() {
@@ -30,6 +32,8 @@ export function buildApps() {
     })),
     { id: 'contact', title: 'Contact & Socials', short: 'Contact', subtitle: ['Email', ...contact.links.map((l) => l.label)].join(' · '), color: '#14b8a6', icon: ICONS.mail, mount: mountContact },
     { id: 'game', title: 'Paper Pilot', short: 'Paper Pilot', subtitle: 'A quick game. Thread the plane through the gates.', color: '#6366f1', icon: ICONS.plane, mount: mountGame },
+    { id: 'gba', title: 'GBA Player', short: 'GBA', subtitle: 'Play your own Game Boy Advance games, right on this device', color: '#5146b8', icon: ICONS.gba, mount: mountGba },
+    { id: 'nds', title: 'DS Player', short: 'DS', subtitle: 'Play your own Nintendo DS games, both screens and touch, right on this device', color: '#2d6f9e', icon: ICONS.nds, mount: mountNds },
     { id: 'settings', title: 'Settings', subtitle: 'Shell colour, screen and power', color: '#64748b', icon: ICONS.gear, mount: mountSettings },
   ];
 }

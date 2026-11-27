@@ -1,0 +1,616 @@
+/* ── Game players: GBA Player, DS Player (native px; see kit.css) ──────────── */
+
+.gb {
+  --gb-ink: #f4f2ff;
+  --gb-soft: #c8c2f2;
+  --gb-plum: #4b3fae;
+}
+
+/* ── the shelf, upper screen: the highlighted game as a cartridge ── */
+.gb-sky {
+  background:
+    radial-gradient(ellipse 70% 80% at 22% 60%, rgba(255, 255, 255, 0.16), transparent 70%),
+    linear-gradient(#352c86, #4d42b4 55%, #6a5fcf);
+}
+/* a faint pixel grid behind the glass */
+.gb-grid {
+  position: absolute;
+  inset: -18px;
+  opacity: 0.22;
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.35) 1px, transparent 1px) 0 0 / 12px 12px,
+    linear-gradient(rgba(255, 255, 255, 0.35) 1px, transparent 1px) 0 0 / 12px 12px;
+  mask-image: radial-gradient(ellipse 60% 70% at 25% 55%, #000, transparent 75%);
+}
+.gb-card {
+  position: absolute;
+  left: 0;
+  top: 22px;
+  width: 400px;
+  height: 218px;
+  color: var(--gb-ink);
+}
+.gb-cart {
+  position: absolute;
+  left: 20px;
+  top: 38px;
+  width: 128px;
+  height: 128px;
+  color: var(--c);
+  --ridge: rgba(0, 0, 0, 0.25);
+  filter: drop-shadow(0 4px 6px rgba(15, 10, 50, 0.45));
+}
+.gb-cart > svg {
+  width: 100%;
+  height: 100%;
+}
+.gb-cart-empty {
+  --label: rgba(255, 255, 255, 0.35);
+  opacity: 0.85;
+}
+/* the label well of the cartridge art: 26×22 of its 48 units, at 11,13 */
+.gb-label {
+  position: absolute;
+  left: 29.3px;
+  top: 34.7px;
+  width: 69.4px;
+  height: 58.6px;
+  overflow: hidden;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(#fff, #e9e7f6);
+}
+.gb-shot {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+.gb-initial {
+  font-size: 26px;
+  line-height: 1;
+  font-weight: 700;
+  color: var(--c);
+}
+.gb-meta {
+  position: absolute;
+  left: 164px;
+  top: 30px;
+  width: 222px;
+}
+.gb-kicker {
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--gb-soft);
+}
+.gb-meta h2 {
+  margin-top: 3px;
+  font-size: 21px;
+  line-height: 24px;
+  font-weight: 700;
+  text-wrap: balance;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-shadow: 0 1px 2px rgba(20, 10, 60, 0.4);
+}
+.gb-meta > p:not([class]) {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 18px;
+  color: #e6e2ff;
+  text-wrap: pretty;
+}
+.gb-meta ul {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.gb-meta li {
+  position: relative;
+  padding-left: 15px;
+  font-size: 14px;
+  line-height: 19px;
+  color: var(--gb-soft);
+}
+.gb-meta li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+}
+.gb-meta li.is-yes {
+  color: var(--gb-ink);
+}
+.gb-meta li.is-yes::before {
+  border-color: #7be3a4;
+  background: #7be3a4;
+}
+.gb-keys {
+  display: flex;
+  align-items: center;
+  margin-top: 14px;
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--gb-ink);
+}
+.gb-keys .k-g {
+  width: 15px;
+  height: 15px;
+  margin-right: 4px;
+}
+.gb-keys span:empty {
+  width: 14px;
+}
+
+/* ── the shelf, touch screen: the list of games ── */
+.gb-list {
+  left: 0;
+  top: 0;
+  width: 320px;
+  height: 210px;
+}
+.gb-rows {
+  padding: 9px 0 6px;
+}
+.gb-row.k-hrow {
+  --k-r: 6px;
+  width: 290px;
+  height: 38px;
+  margin: 0 0 7px 10px;
+  padding: 0 8px 0 6px;
+  gap: 9px;
+  border-radius: 6px;
+  font-size: 17px;
+  color: #262928;
+  background: linear-gradient(#fff, #fdfdfc 55%, #f1f1ee 85%, #e4e4e0);
+  box-shadow:
+    0 0 0 1px #cfd0cc,
+    0 1px 0 1px #bdbdb9;
+}
+.gb-rt {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.gb-mini {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  color: var(--c);
+  --ridge: rgba(0, 0, 0, 0.25);
+}
+.gb-mini svg {
+  width: 100%;
+  height: 100%;
+}
+.gb-plus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: var(--gb-plum);
+  color: #fff;
+}
+.gb-plus svg {
+  width: 14px;
+  height: 14px;
+}
+.gb-add .gb-rt {
+  color: #4a4f4c;
+}
+.gb-tag {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 17px;
+  color: #1d6b3d;
+  background: #d5f3df;
+  box-shadow: inset 0 0 0 1px #9fdcb5;
+}
+.gb .k-cursor-on .gb-row.is-focus[data-cursor='ring']::after,
+.gb.k-cursor-on .gb-row.is-focus[data-cursor='ring']::after {
+  border-radius: 11px;
+}
+.gb-sbar.k-sbar.k-home {
+  left: 308px;
+  top: 10px;
+  width: 8px;
+  height: 192px;
+  background: none;
+}
+.gb-sbar.k-sbar.k-home .k-sbar-thumb {
+  left: 1px;
+  width: 6px;
+  height: 36px;
+  border-radius: 3px;
+  border: 1px solid #a3a6a2;
+  box-shadow: none;
+}
+.gb-sbar .k-sbar-thumb::before {
+  display: none;
+}
+.gb-sbar.is-idle {
+  opacity: 0;
+}
+
+/* an empty shelf: one big Add button */
+.gb-empty {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 320px;
+  height: 210px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.gb-addbig {
+  --k-r: 12px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 236px;
+  height: 84px;
+  padding: 0 18px;
+  border-radius: var(--k-r);
+  text-align: left;
+  color: #262928;
+  background: linear-gradient(#fff, #fbfbfa 60%, #ececea);
+  box-shadow:
+    0 0 0 1px #c9cbc7,
+    0 2px 0 1px #b5b6b2,
+    0 4px 8px rgba(0, 0, 0, 0.12);
+}
+.gb-addbig:active,
+.gb-addbig.is-pressed {
+  background: linear-gradient(#e6e7e3, #f4f4f2);
+}
+.gb-addico {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  background: linear-gradient(#6a5fcf, var(--gb-plum));
+  color: #fff;
+}
+.gb-addico svg {
+  width: 22px;
+  height: 22px;
+}
+.gb-addbig b {
+  display: block;
+  font-size: 21px;
+  line-height: 25px;
+  font-weight: 700;
+}
+.gb-addbig small {
+  display: block;
+  font-size: 14px;
+  line-height: 18px;
+  color: #767a77;
+}
+.gb-empty p {
+  font-size: 14px;
+  line-height: 18px;
+  color: #6b6f6c;
+  text-align: center;
+}
+.gb .k-cursor-on .gb-addbig.is-focus[data-cursor='ring']::after,
+.gb.k-cursor-on .gb-addbig.is-focus[data-cursor='ring']::after {
+  border-radius: 16px;
+}
+/* the second line of an Options dialog */
+.gb-dsub {
+  display: block;
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 19px;
+  color: #555a57;
+}
+
+/* ── playing, upper screen: the game at 1.5× between black bars ── */
+.gb-black {
+  background: #000;
+}
+.gb-screen {
+  position: absolute;
+  left: 20px;
+  top: 0;
+  display: block;
+  pointer-events: none; /* the upper screen isn't a touch screen */
+  outline: none;
+  transition: filter 0.15s ease-out;
+}
+.gb-load {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #d8d4f6;
+  font-size: 15px;
+  line-height: 18px;
+}
+.gb-is-loading .gb-load {
+  display: flex;
+}
+.gb-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  width: max-content;
+  max-width: 372px;
+  padding: 4px 12px;
+  border-radius: 13px;
+  transform: translateX(-50%);
+  background: rgba(20, 18, 40, 0.82);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16) inset;
+  color: #fff;
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+  text-wrap: balance; /* a long key hint takes two even lines */
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+.gb-toast[hidden] {
+  display: none;
+}
+.gb-toast.is-out {
+  opacity: 0;
+}
+/* suspended: the frame blurred and dimmed behind HOME's panel */
+.gb-is-paused .gb-screen {
+  filter: blur(2px) brightness(0.55) saturate(0.7);
+}
+.gb-susp {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 58% 62% at 50% 56%, rgba(150, 140, 230, 0.32), rgba(60, 50, 140, 0.12) 70%, rgba(0, 0, 0, 0.25));
+}
+.gb-susp[hidden] {
+  display: none;
+}
+.gb-panel {
+  position: absolute;
+  left: 52px;
+  top: 52px;
+  width: 296px;
+  height: 160px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: rgba(20, 22, 44, 0.8);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.18) inset,
+    0 2px 6px rgba(0, 0, 0, 0.35);
+  color: #fff;
+  text-align: center;
+}
+.gb-strip {
+  height: 22px;
+  font-size: 14px;
+  line-height: 21px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+}
+.gb-cart.gb-cart-sm {
+  position: relative;
+  left: auto;
+  top: auto;
+  width: 52px;
+  height: 52px;
+  margin: 8px auto 0;
+}
+.gb-name {
+  margin: 4px 16px 0;
+  font-size: 18px;
+  line-height: 22px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.gb-foot {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 28px;
+  font-size: 14px;
+  line-height: 28px;
+  background: rgba(0, 0, 0, 0.35);
+}
+.gb-foot .k-g {
+  width: 14px;
+  height: 14px;
+  margin-right: 5px;
+}
+
+
+/* ── suspended: HOME's menu over the frozen touch screen ── */
+.gb-menu {
+  position: absolute;
+  inset: 0;
+  padding: 14px 12px;
+  background: radial-gradient(ellipse 80% 70% at 50% 45%, rgba(40, 36, 90, 0.35), rgba(10, 10, 25, 0.55));
+}
+.gb-mgrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  height: 100%;
+}
+.gb-m {
+  position: relative;
+  padding: 16px 4px 0;
+  border: 0;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+  line-height: 17px;
+  color: #262928;
+  background: linear-gradient(#fff, #f6f6f4 60%, #e7e7e3);
+  box-shadow:
+    0 0 0 1px #c9cbc7,
+    0 2px 0 1px #b5b6b2,
+    0 4px 10px rgba(0, 0, 0, 0.3);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.gb-m > svg,
+.gb-m > .k-g-close {
+  width: 30px;
+  height: 30px;
+  color: var(--gb-plum);
+}
+.gb-m > .k-g-close svg {
+  width: 100%;
+  height: 100%;
+}
+.gb-m > .k-g:not(.k-g-close) {
+  position: absolute;
+  right: 7px;
+  top: 7px;
+  width: 15px;
+  height: 15px;
+  color: #8a8e8b;
+}
+.gb-m > .k-g svg {
+  width: 100%;
+  height: 100%;
+}
+.gb-m.gb-m-go {
+  color: #fff;
+  background: linear-gradient(#7d72dd, var(--gb-plum));
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.25),
+    0 2px 0 1px rgba(0, 0, 0, 0.25),
+    0 4px 10px rgba(0, 0, 0, 0.3);
+}
+.gb-m.gb-m-go > svg {
+  color: #fff;
+}
+.gb-m.gb-m-close > .k-g-close {
+  color: #555a57;
+  --k-glyph-ink: #fff;
+}
+.gb-m:active,
+.gb-m.is-pressed {
+  transform: translateY(1px);
+  filter: brightness(0.94);
+}
+.gb-m.is-disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.gb.k-cursor-on .gb-m.is-focus[data-cursor='ring']::after,
+.gb .k-cursor-on .gb-m.is-focus[data-cursor='ring']::after {
+  border-radius: 10px;
+}
+/* the GBA's face, dimmed behind it */
+.gb-is-paused .gb-pad,
+.gb-is-paused .gb-face {
+  filter: blur(2px) brightness(0.5) saturate(0.7);
+}
+
+/* ── Controls: the game keys, over the touch screen, above the light bar ── */
+.gb-ctl {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 320px;
+  height: 212px;
+  background: linear-gradient(#f7f7f5, #ecece9);
+}
+.gb-ctl-head {
+  height: 30px;
+  padding-top: 7px;
+  font-size: 14px;
+  line-height: 18px;
+  text-align: center;
+  color: #555a57;
+  border-bottom: 1px solid #d6d7d3;
+}
+.gb-ctl-list {
+  position: absolute;
+  left: 0;
+  top: 30px;
+  width: 310px;
+  height: 182px;
+}
+.gb-ctl-rows {
+  padding: 5px 4px 6px 10px;
+}
+.gb-ctl-row.k-hrow {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 30px;
+  margin-bottom: 4px;
+  padding: 0 6px 0 12px;
+}
+.gb-ctl-b {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  text-align: left;
+}
+.gb-ctl-b .k-g {
+  width: 15px;
+  height: 15px;
+}
+.gb-ctl-b .k-g svg {
+  width: 100%;
+  height: 100%;
+}
+.gb-ctl-k {
+  min-width: 88px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 19px;
+  text-align: center;
+  color: #262928;
+  background: #e4e5e1;
+  box-shadow: inset 0 0 0 1px #c9cbc7;
+}
+.gb-ctl-row.is-listening .gb-ctl-k {
+  color: #fff;
+  background: var(--gb-plum);
+  box-shadow: none;
+}
+.gb-ctl-sbar.gb-sbar.k-sbar.k-home {
+  top: 34px;
+  height: 174px;
+}
+/* the shelf's Controls row and card */
+.gb-keyico svg {
+  width: 15px;
+  height: 15px;
+}
+.gb-keycard > svg {
+  padding: 18px;
+}

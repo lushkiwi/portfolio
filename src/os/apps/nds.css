@@ -1,0 +1,51 @@
+/* ── DS Player (native px; the shared player styles are player.css) ───────── */
+
+.gb-nds {
+  --gb-soft: #c4dcee;
+  --gb-plum: #2d6f9e;
+}
+
+/* the shelf: a cooler sky, and the game card's label well (11,9 26×24 of 48) */
+.gb-nds .gb-sky {
+  background:
+    radial-gradient(ellipse 70% 80% at 22% 60%, rgba(255, 255, 255, 0.16), transparent 70%),
+    linear-gradient(#1d4566, #2b6592 55%, #4a8dbd);
+}
+.gb-nds .gb-label {
+  left: 29.3px;
+  top: 24px;
+  width: 66.7px;
+  height: 64px;
+}
+.gb-nds .gb-meta > p:not([class]) {
+  color: #e2eef8;
+}
+.gb-nds .gb-addico {
+  background: linear-gradient(#4a8dbd, var(--gb-plum));
+}
+
+/* ── playing, upper screen: the DS's at 1.25×, between black bars ── */
+.gb-nds .gb-screen.nd-top {
+  left: 40px;
+  width: 320px;
+  height: 240px;
+  image-rendering: pixelated;
+}
+
+/* ── playing, touch screen: the DS's, edge to edge ── */
+.nd-touch {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 320px;
+  height: 240px;
+  display: block;
+  image-rendering: pixelated;
+  touch-action: none;
+  cursor: crosshair;
+  transition: filter 0.15s ease-out;
+}
+.gb-is-paused .nd-touch {
+  filter: blur(2px) brightness(0.45) saturate(0.7);
+  cursor: default;
+}

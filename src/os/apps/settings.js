@@ -54,6 +54,8 @@ export function mount({ top, bottom, ui, system }) {
     top.querySelector('.st-head .k-heading').textContent = head;
     top.querySelector('.st-title').textContent = title;
     top.querySelector('.k-explain').textContent = text;
+    // a long explanation takes smaller type, so it stays on the screen
+    top.querySelector('.st-help').classList.toggle('is-long', text.length > 110);
     top.querySelector('.st-icon').innerHTML = ic || '';
     top.querySelector('.st-mark').innerHTML = ic || '';
   };
@@ -180,7 +182,7 @@ export function mount({ top, bottom, ui, system }) {
         <p class="k-explain st-tap">You can also tap or click the screens.</p>`;
       ui.bar('slabs', [back('controls')]);
       ui.nav(body);
-      help('Controls', 'Press Ⓐ to choose, Ⓑ to go back, and HOME to return to the HOME Menu at any time.', ICON.controls, 'Controls');
+      help('Controls', 'Press Ⓐ to choose, Ⓑ to go back, and HOME to return to the HOME Menu at any time. To change the keys for games, open Controls in the GBA or DS Player.', ICON.controls, 'Controls');
     },
   };
 

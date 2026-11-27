@@ -18,6 +18,7 @@
 //     ui.bar('slabs', [{ label: 'Back', key: 'b', onPress: 'close' }]);
 //     ui.nav(bottom, { onActivate: (el) => … });   // D-pad + A + pointer
 //     // optional: return { input(action) { … return true if handled } }
+//     // optional: ui.pad((button, down) => …) for held buttons (a game)
 //   }
 //
 // Input order for each button press (ui.input): an open dialog, then the app's
@@ -352,6 +353,8 @@ export class UI {
     this.app = null; // the object mount() returned, if any
     this.barSpec = null;
     this.keyScroll = null;
+    this.padFn = null;
+    this.escHome = false; // see os.escIsHome
   }
 
   // ── lifecycle helpers: all undone by destroy() ──
@@ -373,6 +376,7 @@ export class UI {
     this.disposers.push(fn);
   }
   destroy() {
+    this.padFn = null;
     this.navObj?.destroy();
     this.disposers.splice(0).forEach((f) => f());
     this.modal = null;
@@ -648,6 +652,20 @@ export class UI {
     });
     paint();
     return { get: () => v, set: (n) => set(n, false) };
+  }
+
+  // ── held buttons (a game) ──
+  // ui.pad(fn) hands the console's buttons to the app as held state: fn(button,
+  // down) on every press and release of up/down/left/right, a, b, x, y, l, r,
+  // start and select, from the keyboard, the console's own buttons and the
+  // app's touch controls (ui.hold). While a pad is set, those presses don't go
+  // through input(), only HOME does, and two fingers no longer pinch-zoom (they
+  // are playing). ui.pad(null) gives the buttons back.
+  pad(fn) {
+    this.padFn = fn || null;
+  }
+  hold(button, down) {
+    this.padFn?.(button, down);
   }
 
   // ── input from os.js ──

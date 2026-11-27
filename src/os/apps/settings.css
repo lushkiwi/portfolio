@@ -50,6 +50,10 @@
 .st-help .k-explain {
   margin-top: 6px;
 }
+.st-help.is-long .k-explain {
+  font-size: 16.5px;
+  line-height: 20px;
+}
 
 /* main menu: the 2×2 tiles (settings-main-menu.png) */
 .st-tile {

@@ -33,6 +33,7 @@
 import { glyph } from '../kit.js';
 import { esc, when, gameHue as hue } from '../ui.js';
 import { keys, keyOf, keyName, RESERVED, BUTTON_NAME, HINT_NAME } from '../keymap.js';
+import { track } from '../../metrics.js';
 import './player.css';
 
 const svg = (box, inner) => `<svg viewBox="${box}" aria-hidden="true">${inner}</svg>`;
@@ -236,7 +237,9 @@ export function player(sys) {
       for (const file of files) {
         try {
           last = await shelf.addGame(file);
+          track(`play/${sys.id}/added`, `${sys.id.toUpperCase()}: added a game`);
         } catch (err) {
+          track(`play/${sys.id}/add-rejected/${['type', 'size'].includes(err.message) ? err.message : 'storage'}`, `${sys.id.toUpperCase()}: a game couldn’t be added (${['type', 'size'].includes(err.message) ? `wrong ${err.message}` : 'storage'})`);
           problems.push(
             err.message === 'type'
               ? `“${file.name}” isn’t a game this player knows. ${sys.typeHelp}`

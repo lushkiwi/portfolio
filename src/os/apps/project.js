@@ -10,6 +10,7 @@
 import { projects } from '../../content.js';
 import { esc, ICONS } from '../ui.js';
 import { onKey } from '../kit.js';
+import { track, once, slug } from '../../metrics.js';
 import './project.css';
 
 // the write-ups in shelf order (the live project runs in its own app)
@@ -72,6 +73,7 @@ export const mountProject = (start) => ({ top, bottom, ui, os }) => {
     <div class="es-top"></div>`;
   const topBox = top.querySelector('.es-top');
   function paintTop() {
+    once(`project/${p.id}`, `Viewed ${p.name}`);
     topBox.innerHTML = `
       <div class="es-banner d3" style="--z:-3">${banner(p)}</div>
       <div class="es-logo d3" style="--z:3;--c:${esc(p.color)}">
@@ -228,7 +230,11 @@ export const mountProject = (start) => ({ top, bottom, ui, os }) => {
           ${p.description.map((d) => `<p>${esc(d)}</p>`).join('')}
         </div></div></div>
         <div class="k-sbar es-sbar"></div>`;
-      ui.scroller(page.querySelector('.es-text'), page.querySelector('.es-sbar'), { step: 44 });
+      const text = page.querySelector('.es-text');
+      ui.scroller(text, page.querySelector('.es-sbar'), { step: 44 });
+      const end = () => text.scrollTop + text.clientHeight >= text.scrollHeight - 8 && once(`project/${p.id}/details/end`, `${p.name}: read the whole write-up`);
+      ui.on(text, 'scroll', end, { passive: true });
+      ui.after(1500, end); // short enough to fit without scrolling
       sub('details');
     },
 
@@ -296,6 +302,7 @@ export const mountProject = (start) => ({ top, bottom, ui, os }) => {
   }
 
   function show(next, focus) {
+    if (next !== 'detail') once(`project/${p.id}/${next}`, `${p.name}: opened ${next}`);
     ui.keyScroll = null;
     page.dataset.view = next;
     PAGES[next](focus);
@@ -305,6 +312,7 @@ export const mountProject = (start) => ({ top, bottom, ui, os }) => {
   async function copyLink() {
     const url = p.links?.[0]?.url;
     if (!url) return;
+    track(`project/${p.id}/copy-link`, `${p.name}: copied the link`);
     let ok = false;
     try {
       await navigator.clipboard.writeText(url);
@@ -318,6 +326,14 @@ export const mountProject = (start) => ({ top, bottom, ui, os }) => {
       buttons: [{ label: 'OK', glyph: 'a' }],
     });
   }
+
+  // the blue button and the Links rows are real links: count the click
+  ui.on(page, 'click', (e) => {
+    const a = e.target.closest('a[href]');
+    if (!a) return;
+    const l = p.links?.find((x) => x.url === a.getAttribute('href'));
+    track(`project/${p.id}/link/${slug(l?.label || host(a.href))}`, `${p.name}: opened ${l?.label || host(a.href)}`);
+  });
 
   paintTop();
   show('detail');

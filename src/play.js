@@ -29,7 +29,7 @@
 //   modal            a dialog of ours is up (it has the keyboard)
 import { keyHint, useKeys } from './os/keymap.js';
 import { esc, when, gameHue } from './os/ui.js';
-import { track } from './metrics.js';
+import { track, once } from './metrics.js';
 
 const svg = (inner) => `<svg viewBox="0 0 20 20" aria-hidden="true">${inner}</svg>`;
 const ICON = {
@@ -263,6 +263,7 @@ export function createPlay({ devices, stage, hud }) {
       emit();
     } catch (err) {
       if (signal.aborted || sessions.get(sys.id) !== s) return;
+      track(`play/${sys.id}/failed-${err?.message === 'missing' ? 'missing' : 'start'}`, `${sys.id.toUpperCase()} game couldn’t start${err?.message === 'missing' ? ': game gone' : ''}`);
       await end(s);
       if (stage.to === sys.id) stage.go('3ds');
       await dialog({
@@ -287,7 +288,10 @@ export function createPlay({ devices, stage, hud }) {
         if (s.running && performance.now() - s.startedAt > 10000) toast('Game saved on this device');
         emit();
       })
-      .catch(() => toast('Couldn’t keep the save: storage is full or blocked'));
+      .catch(() => {
+        once(`play/${s.sys.id}/save-failed`, `${s.sys.id.toUpperCase()}: couldn’t keep the in-game save`);
+        toast('Couldn’t keep the save: storage is full or blocked');
+      });
   }
   setInterval(() => sessions.forEach((s) => s.running && flush(s)), SAVE_EVERY);
   // Leaving the page for good, a paused DS game still has to write a save it
@@ -378,9 +382,11 @@ export function createPlay({ devices, stage, hud }) {
       const { state, thumb } = await s.game.saveState();
       await s.sys.shelf.putState(s.meta.id, state, thumb);
       s.hasState = true;
+      track(`play/${s.sys.id}/save-state`, `${s.sys.id.toUpperCase()}: saved a state`);
       toast('State saved');
       emit();
     } catch {
+      track(`play/${s.sys.id}/save-state-failed`, `${s.sys.id.toUpperCase()}: couldn’t save a state`);
       toast('Couldn’t save the state');
     } finally {
       busy = false;
@@ -400,8 +406,10 @@ export function createPlay({ devices, stage, hud }) {
     busy = true;
     try {
       await s.game.loadState(saved.data);
+      track(`play/${s.sys.id}/load-state`, `${s.sys.id.toUpperCase()}: loaded a state`);
       toast('State loaded');
     } catch {
+      track(`play/${s.sys.id}/load-state-failed`, `${s.sys.id.toUpperCase()}: couldn’t load a state`);
       toast('Couldn’t load the state');
     } finally {
       busy = false;

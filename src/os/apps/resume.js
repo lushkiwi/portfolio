@@ -7,7 +7,7 @@
 // drag, or the wheel; ◀ ▶ turn to the previous / next chapter.
 import { profile, work, education, certifications, resume } from '../../content.js';
 import { esc } from '../ui.js';
-import { track } from '../../metrics.js';
+import { track, once, slug } from '../../metrics.js';
 import './resume.css';
 
 // section colours: the lime is measured; the others are picked to sit beside it
@@ -211,6 +211,8 @@ export function mount({ top, bottom, ui }) {
     mode = 'page';
     cur = i;
     const c = chapters[i];
+    const key = `resume/chapter/${c.n}-${slug(c.title)}`;
+    once(key, `Résumé: read ${c.title}`);
     const next = chapters[i + 1] && !chapters[i + 1].pdf ? chapters[i + 1] : null;
     const html = pageHtml(c, next);
     top.innerHTML = `
@@ -243,6 +245,7 @@ export function mount({ top, bottom, ui }) {
         pa.style.transform = `translateY(${-this.s}px)`;
         pb.style.transform = `translateY(${-this.s - UP}px)`;
         thumb.style.transform = `translateY(${max ? Math.round(((room - th) * this.s) / max) : 0}px)`;
+        if (this.s >= max - 4) once(`${key}/end`, `Résumé: reached the end of ${c.title}`);
       },
     };
     page.set(0, false);

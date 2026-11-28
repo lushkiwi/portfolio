@@ -184,6 +184,7 @@ export function mount({ top, bottom, ui }) {
   layout();
 
   async function copyEmail() {
+    track('contact/copy-email', 'Copied the email address');
     let ok = false;
     try {
       await navigator.clipboard.writeText(contact.email);

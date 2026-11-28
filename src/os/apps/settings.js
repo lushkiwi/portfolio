@@ -5,6 +5,7 @@
 import { SHELL_COLORS } from '../../device.js';
 import { esc } from '../ui.js';
 import { glyph } from '../kit.js';
+import { track } from '../../metrics.js';
 import './settings.css';
 
 // 48×48 flat line icons in the four Settings accent colours
@@ -190,7 +191,10 @@ export function mount({ top, bottom, ui, system }) {
   async function powerOff() {
     help('Power', 'Turn the console off and close the lid.', ICON.power);
     const ok = await ui.dialog({ text: 'Turn off the console?\n\nThe lid will close.', buttons: [{ label: 'Cancel' }, { label: 'OK' }] });
-    if (ok === 1) system.closeLid();
+    if (ok === 1) {
+      track('settings/power-off', 'Turned off from Settings');
+      system.closeLid();
+    }
   }
 
   // B on a sub-page presses its Back slab; on the menu, the Close bar's B

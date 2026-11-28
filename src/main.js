@@ -9,7 +9,7 @@ import { studioEnvironment } from './materials.js';
 import { initStylus } from './stylus.js';
 import { buttonFor, keyOf } from './os/keymap.js';
 import { OS } from './os/os.js';
-import { track } from './metrics.js';
+import { track, once, firstFrame, slug } from './metrics.js';
 
 const DEG = Math.PI / 180;
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -36,7 +36,13 @@ const store = {
 
 // ── renderers ────────────────────────────────────────────────────────────────
 const canvas = document.getElementById('gl');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+} catch (err) {
+  once('problem/no-webgl', 'The browser couldn’t start WebGL');
+  throw err;
+}
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.toneMappingExposure = 1;
@@ -330,12 +336,15 @@ const os = new OS({
     setShellColor(hex) {
       device.setShellColor(hex);
       store.set('shell', hex);
+      const c = SHELL_COLORS.find((x) => x.hex === hex);
+      if (c) track(`settings/shell/${slug(c.name)}`, `Shell colour: ${c.name}`);
     },
     // the low-resolution LCD look, on or off
     getLcd: () => lcd.wanted,
     setLcd(on) {
       lcd.wanted = on;
       store.set('lcd', on ? 'on' : 'off');
+      track(`settings/lcd/${on ? 'on' : 'off'}`, `LCD look ${on ? 'on' : 'off'}`);
       fitScreens();
     },
     // the 3D depth slider, 0..1
@@ -405,6 +414,7 @@ function clampView() {
 }
 // Zoom to z, keeping whatever is under (cx, cy) where it is.
 function zoomAt(z, cx = window.innerWidth / 2, cy = window.innerHeight / 2) {
+  once('input/zoom', 'Zoomed in or out');
   const [lo, hi] = zoomLimits();
   z = clamp(z, lo, hi);
   const base = view.base || baseDist();
@@ -535,10 +545,17 @@ const depth = { v: 0.6, dragging: false, dx: 0, dy: 0 };
   if (saved >= 0 && saved <= 1) depth.v = saved;
 }
 device.setDepth(depth.v);
+let depthTimer = 0;
 function setDepth(v) {
   depth.v = clamp01(v);
   device.setDepth(depth.v);
   store.set('depth', depth.v.toFixed(2));
+  // one event where the slider comes to rest, not one per step of a drag
+  clearTimeout(depthTimer);
+  depthTimer = setTimeout(() => {
+    const step = Math.round(depth.v * 5);
+    track(`settings/3d-depth/${step || 'off'}`, `3D depth: ${step || 'off'}`);
+  }, 1500);
 }
 
 // ── input ────────────────────────────────────────────────────────────────────
@@ -838,7 +855,12 @@ function onStage(obj, o) {
   obj.quaternion.premultiply(qSlide.setFromAxisAngle(UP, -k * 0.55));
 }
 
+let firstDrawn = false;
 function frame(now) {
+  if (!firstDrawn) {
+    firstDrawn = true;
+    firstFrame(now);
+  }
   const dt = Math.min(Math.max(now - lastTime, 0) / 1000, 0.05);
   lastTime = now;
   t += dt;

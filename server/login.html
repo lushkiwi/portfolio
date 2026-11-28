@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Site Stats</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='2' width='26' height='13' rx='3' fill='%23b3111f'/%3E%3Crect x='3' y='17' width='26' height='13' rx='3' fill='%23b3111f'/%3E%3Crect x='8' y='4.5' width='16' height='8' rx='1' fill='%23111'/%3E%3Crect x='10' y='19.5' width='12' height='8' rx='1' fill='%23111'/%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f4f3f1;
+        --surface: #ffffff;
+        --line: #e2e0dc;
+        --text: #191919;
+        --muted: #666666;
+        --accent: #b3111f;
+        --accent-ink: #ffffff;
+        --focus: #257de0;
+        --error-bg: #fdecec;
+        --error: #a3262a;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme='light']) {
+          color-scheme: dark;
+          --bg: #111113;
+          --surface: #1b1b1e;
+          --line: #2e2e33;
+          --text: #efefef;
+          --muted: #9c9c9c;
+          --accent: #d8323f;
+          --focus: #338ced;
+          --error-bg: #3a1b1d;
+          --error: #f29a9c;
+        }
+      }
+      :root[data-theme='dark'] {
+        color-scheme: dark;
+        --bg: #111113;
+        --surface: #1b1b1e;
+        --line: #2e2e33;
+        --text: #efefef;
+        --muted: #9c9c9c;
+        --accent: #d8323f;
+        --focus: #338ced;
+        --error-bg: #3a1b1d;
+        --error: #f29a9c;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 24px 16px;
+        background: var(--bg);
+        color: var(--text);
+        font: 16px/1.5 Nunito, system-ui, -apple-system, 'Segoe UI', sans-serif;
+      }
+      .card {
+        width: 100%;
+        max-width: 380px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 32px 28px 28px;
+      }
+      .mark {
+        width: 36px;
+        height: 36px;
+        margin-bottom: 16px;
+      }
+      h1 { margin: 0 0 4px; font-size: 24px; font-weight: 800; letter-spacing: -0.01em; }
+      .sub { margin: 0 0 24px; color: var(--muted); font-size: 15px; }
+      label { display: block; font-weight: 700; font-size: 14px; margin: 0 0 6px; }
+      input {
+        width: 100%;
+        font: inherit;
+        color: inherit;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 11px 12px;
+        margin: 0 0 16px;
+      }
+      input:focus-visible, button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+      button {
+        width: 100%;
+        font: inherit;
+        font-weight: 800;
+        color: var(--accent-ink);
+        background: var(--accent);
+        border: 0;
+        border-radius: 10px;
+        padding: 12px;
+        margin-top: 4px;
+        cursor: pointer;
+      }
+      button:hover { filter: brightness(1.08); }
+      .error {
+        margin: 0 0 20px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: var(--error-bg);
+        color: var(--error);
+        font-weight: 600;
+        font-size: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="3" y="2" width="26" height="13" rx="3" fill="#b3111f" />
+        <rect x="3" y="17" width="26" height="13" rx="3" fill="#b3111f" />
+        <rect x="8" y="4.5" width="16" height="8" rx="1" fill="#111" />
+        <rect x="10" y="19.5" width="12" height="8" rx="1" fill="#111" />
+      </svg>
+      <h1>Site stats</h1>
+      <p class="sub">Sign in to see who’s visiting shikhar.bio.</p>
+      <!--message-->
+      <form method="post" action="/stats/login">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="username" required autofocus />
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required />
+        <button type="submit">Sign in</button>
+      </form>
+    </main>
+  </body>
+</html>

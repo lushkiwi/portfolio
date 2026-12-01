@@ -2,8 +2,8 @@
 // exports a mount({ top, bottom, ui, os, system, app }) that fills the two
 // native-pixel screens (see kit.js for the contract). This file is only the
 // registry: what the home menu shows for each app and which mount runs it.
-import { projects, contact } from '../content.js';
-import { ICONS } from './ui.js';
+import { projects, contact, profile } from '../content.js';
+import { ICONS, esc } from './ui.js';
 import { mount as mountAbout } from './apps/about.js';
 import { mount as mountResume } from './apps/resume.js';
 import { mount as mountWork } from './apps/work.js';
@@ -17,7 +17,7 @@ import { mount as mountSettings } from './apps/settings.js';
 
 export function buildApps() {
   return [
-    { id: 'about', title: 'About Me', short: 'About', subtitle: 'Who I am and what I care about', color: '#f25f4c', icon: ICONS.user, mount: mountAbout },
+    { id: 'about', title: 'About Me', short: 'About', subtitle: 'Who I am and what I care about', color: '#f25f4c', icon: profile.photo ? `<img src="${esc(profile.photo)}" alt="" />` : ICONS.user, mount: mountAbout },
     { id: 'resume', title: 'Résumé', subtitle: 'The one-page version', color: '#3b82f6', icon: ICONS.file, mount: mountResume },
     { id: 'work', title: 'Work History', short: 'Work', subtitle: "Where I've worked and what I did there", color: '#8b5cf6', icon: ICONS.briefcase, mount: mountWork },
     ...projects.map((p) => ({

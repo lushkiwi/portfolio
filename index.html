@@ -20,6 +20,12 @@
     <div id="hud">
       <p id="hint" class="hint"></p>
       <button id="close-btn" class="hud-btn" type="button" hidden>Close lid</button>
+      <div id="jump" class="jump">
+        <button id="jump-btn" class="hud-btn" type="button" aria-expanded="false" aria-controls="jump-menu">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><rect x="1" y="1" width="4" height="4" rx="1.2" /><rect x="7" y="1" width="4" height="4" rx="1.2" /><rect x="1" y="7" width="4" height="4" rx="1.2" /><rect x="7" y="7" width="4" height="4" rx="1.2" /></svg>Jump to
+        </button>
+        <nav id="jump-menu" class="jump-menu" aria-label="Jump to a section" hidden></nav>
+      </div>
       <div id="zoom" class="zoom" role="group" aria-label="Zoom">
         <button id="zoom-out" type="button" aria-label="Zoom out">&minus;</button>
         <button id="zoom-reset" type="button" aria-label="Reset zoom" title="Reset zoom">100%</button>

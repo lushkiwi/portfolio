@@ -10,6 +10,8 @@ import { initStylus } from './stylus.js';
 import { buttonFor, keyOf } from './os/keymap.js';
 import { OS } from './os/os.js';
 import { track, once, firstFrame, slug } from './metrics.js';
+import { projects } from './content.js';
+import { esc } from './os/ui.js';
 
 const DEG = Math.PI / 180;
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -368,6 +370,7 @@ function setScreens(on) {
 function openLid() {
   if (state.target === 1) return;
   state.target = 1;
+  showJump(false);
   track('lid/open', 'Opened the lid');
   resetView();
   hint.classList.add('hidden');
@@ -376,6 +379,7 @@ function openLid() {
 let closeTimer = 0;
 function closeLid() {
   if (state.target === 0) return;
+  pendingApp = null;
   os.shutdown();
   setScreens(false);
   resetView();
@@ -385,6 +389,80 @@ function closeLid() {
   closeTimer = setTimeout(() => (state.target = 0), 320);
 }
 closeBtn.addEventListener('click', closeLid);
+
+// ── jump to: straight into an app from the closed console ─────────────────────
+// A shortcut for visitors who want the résumé, projects, work or contact
+// details without finding them on the home menu. Picking one opens the lid and
+// launches that app as soon as the console has booted.
+const jump = document.getElementById('jump');
+const jumpBtn = document.getElementById('jump-btn');
+const jumpMenu = document.getElementById('jump-menu');
+let pendingApp = null;
+{
+  // each row is the app as the home menu shows it: its icon tile, its name and
+  // its one-line description. The projects sit together in a recessed tray,
+  // by name only (their taglines are whole sentences). sub overrides a
+  // description too long for one line here. On a phone the panel is a compact
+  // grid, which uses the short names instead (styles.css).
+  const item = (id, sub = true) => {
+    const app = os.apps.find((a) => a.id === id);
+    if (!app) return '';
+    const short = { contact: 'Contact', work: 'Work' }[id] || app.short || app.title;
+    return `<button type="button" data-app="${id}" style="--accent:${app.color}" aria-label="${esc(app.title)}">
+        <span class="jump-tile"><span class="hm-icon">${app.icon}</span></span>
+        <span class="jump-text" aria-hidden="true"><b>${esc(app.title)}</b><em>${esc(short)}</em>${sub ? `<small>${esc(sub === true ? app.subtitle : sub)}</small>` : ''}</span>
+      </button>`;
+  };
+  jumpMenu.innerHTML = `<div class="jump-scroll">
+    ${item('resume')}
+    <div class="jump-tray"><p>Projects</p>${projects.map((p) => item(p.id, false)).join('')}</div>
+    ${item('work')}
+    ${item('contact', 'Email, LinkedIn, GitHub and more')}
+  </div>`;
+}
+const jumpItems = () => [...jumpMenu.querySelectorAll('button')];
+function setJumpOpen(open, focusFirst = false) {
+  jumpMenu.hidden = !open;
+  jumpBtn.setAttribute('aria-expanded', String(open));
+  if (open && focusFirst) jumpItems()[0]?.focus();
+}
+// The menu starts open whenever the console is closed, if it has room: docked
+// under the console on a phone (styles.css), or beside it in a window wide
+// enough that it doesn't cover it (the closed console is about 0.76 of the
+// window's height across, centred). Otherwise it waits to be asked for.
+const docked = window.matchMedia('(max-aspect-ratio: 4/5), (max-width: 600px)');
+function roomForJump() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  return docked.matches || (h >= 520 && w / 2 + 0.38 * h + 330 < w);
+}
+function showJump(on) {
+  jump.hidden = !on;
+  setJumpOpen(on && roomForJump());
+}
+showJump(true);
+jumpBtn.addEventListener('click', () => setJumpOpen(jumpMenu.hidden, false));
+jumpMenu.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-app]');
+  if (!b) return;
+  pendingApp = b.dataset.app;
+  track(`jump/${pendingApp}`, `Jumped to ${b.getAttribute('aria-label')}`);
+  openLid();
+});
+jump.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    setJumpOpen(false);
+    jumpBtn.focus();
+  } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (jumpMenu.hidden) return setJumpOpen(true, true);
+    const items = jumpItems();
+    const i = items.indexOf(document.activeElement);
+    const step = e.key === 'ArrowDown' ? 1 : -1;
+    items[(i + step + items.length) % items.length].focus();
+  }
+});
 
 // ── zoom and pan ─────────────────────────────────────────────────────────────
 // Pinch, scroll or use the buttons to zoom; drag the background (or move two
@@ -510,7 +588,7 @@ window.addEventListener(
   (e) => {
     const overScreen = e.target instanceof Element && e.target.closest('.screen');
     if (!e.ctrlKey && !e.metaKey && overScreen) return;
-    if (e.target instanceof Element && e.target.closest('#zoom, .hud-btn')) return;
+    if (e.target instanceof Element && e.target.closest('#zoom, .hud-btn, #jump')) return;
     e.preventDefault();
     const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
     const dy = clamp(e.deltaY * unit, -240, 240);
@@ -620,6 +698,8 @@ window.addEventListener('keyup', (e) => {
 });
 window.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  // the jump menu's own keys (Enter on an item mustn't open the lid instead)
+  if (e.target instanceof Element && e.target.closest('#jump')) return;
   // on the GBA or the DS: the game's keys, and Esc back to the 3DS
   if (!atHome() && !(e.target instanceof HTMLInputElement)) {
     const k = keyOf(e);
@@ -874,9 +954,15 @@ function frame(now) {
       os.boot();
       setHint('open');
       hint.classList.remove('hidden');
-    } else if (state.p === 0) {
+      if (pendingApp) {
+        const i = os.apps.findIndex((a) => a.id === pendingApp);
+        pendingApp = null;
+        if (i >= 0) os.launch(i);
+      }
+    } else if (state.p === 0 && state.target === 0) {
       setHint('closed');
       hint.classList.remove('hidden');
+      showJump(true);
     }
   }
   state.focus = lerp(state.focus, state.focusTarget, 1 - Math.exp(-dt * 5));

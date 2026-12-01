@@ -9,7 +9,7 @@ export const profile = {
   initials: 'SJ',
   title: 'Math at UT Austin · ML/AI intern at Applied Materials',
   location: 'Austin, TX',
-  photo: '', // optional: put a file in /public and set e.g. '/me.jpg'
+  photo: '/me.jpg', // optional: a square headshot in /public; also the About Me icon
   tagline: 'I study math and build AI tools, web apps and the occasional prediction model.',
   bio: [
     "Hey, I'm Shikhar. I study math at the University of Texas at Austin, with minors in business and computer science, and graduate in spring 2028.",

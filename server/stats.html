@@ -439,8 +439,8 @@
         ];
         parts.push(card('Shell colours picked', '', bars(shells, { of: V, empty: 'Nobody has changed the shell colour yet.' })));
         parts.push(card('Other settings', '', bars(other, { of: V, empty: 'No settings changed yet.' })));
-        const SYS = { gba: 'GBA', nds: 'DS' };
-        const games = ['gba', 'nds'].map((s) => [
+        const SYS = { gba: 'GBA', nds: 'DS', n3ds: '3DS' };
+        const games = ['gba', 'nds', 'n3ds'].map((s) => [
           SYS[s],
           ev(`app/${s}`),
           ev(`play/${s}/added`),

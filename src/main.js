@@ -3,7 +3,7 @@ import { CSS3DRenderer, CSS3DObject } from 'three/addons/renderers/CSS3DRenderer
 import '@fontsource-variable/nunito';
 import './styles.css';
 import { createDevice, SPEC, SHELL_COLORS } from './device.js';
-import { createGba, createDsLite } from './handhelds.js';
+import { createGba, createDsLite, create3ds } from './handhelds.js';
 import { createPlay } from './play.js';
 import { studioEnvironment } from './materials.js';
 import { initStylus } from './stylus.js';
@@ -97,9 +97,15 @@ if (savedShell && SHELL_COLORS.some((c) => c.hex === savedShell)) device.setShel
 // A GBA and a DS Lite wait in a row to the right of the 3DS. Starting a game
 // on one (play.js) slides the row along until that console is in front, and
 // going back slides the 3DS back in. stage.pos is where the row is, in slots.
-const SLOT = { '3ds': 0, gba: 1, nds: 2 };
+const SLOT = { '3ds': 0, gba: 1, nds: 2, n3ds: 3 };
 const SPACING = 300; // mm between neighbours: one is off screen while the next is in front
-const consoles = { gba: createGba(), nds: createDsLite() };
+const consoles = { gba: createGba(), nds: createDsLite(), n3ds: create3ds() };
+// the second 3DS, for 3DS games, is Pearl White, or Metallic Black beside a
+// white one, so the two never look the same
+const PEARL = SHELL_COLORS.find((c) => c.name === 'Pearl White').hex;
+const BLACK = SHELL_COLORS.find((c) => c.name === 'Metallic Black').hex;
+const pairShell = (hex) => consoles.n3ds.setShellColor(hex === PEARL ? BLACK : PEARL);
+pairShell(store.get('shell') || SHELL_COLORS[0].hex);
 for (const c of Object.values(consoles)) scene.add(c.rig);
 const deviceOf = (id) => (id === '3ds' ? device : consoles[id]);
 const stage = {
@@ -337,6 +343,7 @@ const os = new OS({
     getShellColor: () => store.get('shell') || SHELL_COLORS[0].hex,
     setShellColor(hex) {
       device.setShellColor(hex);
+      pairShell(hex);
       store.set('shell', hex);
       const c = SHELL_COLORS.find((x) => x.hex === hex);
       if (c) track(`settings/shell/${slug(c.name)}`, `Shell colour: ${c.name}`);
@@ -637,7 +644,25 @@ function setDepth(v) {
 }
 
 // ── input ────────────────────────────────────────────────────────────────────
-const PRESS_FOR = { left: 'dpad', right: 'dpad', up: 'dpad', down: 'dpad', a: 'a', b: 'b', x: 'x', y: 'y', l: 'l', r: 'r', home: 'home', start: 'start', select: 'select' };
+const PRESS_FOR = {
+  left: 'dpad',
+  right: 'dpad',
+  up: 'dpad',
+  down: 'dpad',
+  cleft: 'circle',
+  cright: 'circle',
+  cup: 'circle',
+  cdown: 'circle',
+  a: 'a',
+  b: 'b',
+  x: 'x',
+  y: 'y',
+  l: 'l',
+  r: 'r',
+  home: 'home',
+  start: 'start',
+  select: 'select',
+};
 function act(action, button) {
   if (!state.screensOn || !atHome()) return;
   device.press(button || PRESS_FOR[action]);
@@ -665,7 +690,14 @@ const KEYS = {
 // While an app is playing a game (ui.pad), its game keys (keymap.js) are held
 // buttons instead: down on keydown, up on keyup, and Esc goes HOME. The same
 // goes for a game on the GBA or the DS, where Esc goes back to the 3DS.
-const PAD_BUTTONS = new Set(['up', 'down', 'left', 'right', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select']);
+const PAD_BUTTONS = new Set(['up', 'down', 'left', 'right', 'cup', 'cdown', 'cleft', 'cright', 'a', 'b', 'x', 'y', 'l', 'r', 'start', 'select']);
+// On the second 3DS the Circle Pad is a stick of its own (cup, cdown, …), not
+// a second D-pad as it is for the 3DS's menus.
+const STICK = { up: 'cup', down: 'cdown', left: 'cleft', right: 'cright' };
+function padDir(hit) {
+  const dir = dirFromHit(hit);
+  return hit.object.userData.button === 'circle' && deviceOf(stage.to).stick ? STICK[dir] : dir;
+}
 
 // Every key, pointer or touch control holding a button down, by where it came
 // from, so the same button held two ways is only let go when both let go. A
@@ -807,10 +839,16 @@ function startDrag(e, tap) {
 canvas.addEventListener('pointerdown', (e) => {
   if (pinch || (e.pointerType === 'mouse' && e.button !== 0)) return;
   const hit = pick(e);
-  // the GBA or the DS: its buttons play the game; anything else moves the view
+  // the GBA, the DS or the second 3DS: its buttons play the game (its HOME
+  // button goes back to this 3DS); anything else moves the view
   if (!atHome()) {
     const { action, button } = hit ? hit.object.userData : {};
-    const padAction = action === 'dir' ? dirFromHit(hit) : action;
+    if (action === 'home') {
+      deviceOf(stage.to).press('home');
+      goTo('3ds');
+      return;
+    }
+    const padAction = action === 'dir' ? padDir(hit) : action;
     if (play.live(stage.to) && PAD_BUTTONS.has(padAction)) {
       padDown(`ptr:${e.pointerId}`, padAction, button);
       padPointer = { id: e.pointerId, object: hit.object, button };
@@ -865,7 +903,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (!padPointer || e.pointerId !== padPointer.id || padPointer.object.userData.action !== 'dir') return;
   const hit = pick(e);
   if (!hit || hit.object.userData.button !== padPointer.button) return;
-  const dir = dirFromHit(hit);
+  const dir = atHome() ? dirFromHit(hit) : padDir(hit);
   if (held.get(`ptr:${e.pointerId}`)?.button !== dir) padDown(`ptr:${e.pointerId}`, dir, padPointer.button);
 });
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
@@ -1013,7 +1051,8 @@ function frame(now) {
   // the 3DS slides back in. Off-screen it costs next to nothing.
   onStage(rig, 0 - stage.pos);
 
-  // the GBA and the DS: tilting a little with the pointer until a game runs
+  // the GBA, the DS and the second 3DS: tilting a little with the pointer
+  // until a game runs
   for (const [id, c] of Object.entries(consoles)) {
     const o = SLOT[id] - stage.pos;
     // In front, once it has arrived, the DS opens and the GBA comes on; it
@@ -1035,7 +1074,7 @@ function frame(now) {
   }
 
   // the camera frames whichever console is in front, blending on the way
-  const bases = [lerp(dist.closed, lerp(dist.open, dist.focus, state.focus), poseK), consoles.gba.dist, consoles.nds.dist];
+  const bases = [lerp(dist.closed, lerp(dist.open, dist.focus, state.focus), poseK), consoles.gba.dist, consoles.nds.dist, consoles.n3ds.dist];
   const slot = Math.min(bases.length - 2, Math.floor(stage.pos));
   view.base = lerp(bases[slot], bases[slot + 1], stage.pos - slot);
   clampView();
@@ -1067,7 +1106,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (playing) {
     const q = rig.quaternion;
-    const sig = [camera.position.x, camera.position.y, camera.position.z, q.x, q.y, q.z, q.w, rig.position.y, lidK, stage.pos, consoles.gba.open, consoles.nds.open].map((v) => v.toFixed(4)).join();
+    const sig = [camera.position.x, camera.position.y, camera.position.z, q.x, q.y, q.z, q.w, rig.position.y, lidK, stage.pos, consoles.gba.open, consoles.nds.open, consoles.n3ds.open].map((v) => v.toFixed(4)).join();
     if (sig === redraw.sig && !buttonsMoved && !redraw.force && now - redraw.at < REDRAW_MS) return;
     redraw.sig = sig;
   }
@@ -1078,7 +1117,7 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
-// Get the GBA and the DS ready to draw while nothing else is going on: their
+// Get the other consoles ready to draw while nothing else is going on: their
 // shaders compiled and their printed details on the graphics card. Otherwise
 // that happens on the first frames of the first slide to each, and stalls it.
 setTimeout(() => {

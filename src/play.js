@@ -268,7 +268,9 @@ export function createPlay({ devices, stage, hud }) {
       if (stage.to === sys.id) stage.go('3ds');
       await dialog({
         html: `<p><b>${esc(meta.name)}</b> couldn’t start.</p><p>${
-          err?.message === 'missing' ? 'It’s no longer on this device.' : 'Check your connection (the emulator downloads the first time it’s used) and try again.'
+          err?.message === 'missing'
+            ? 'It’s no longer on this device.'
+            : esc(err?.explain || 'Check your connection (the emulator downloads the first time it’s used) and try again.')
         }</p>`,
         buttons: ['OK'],
       });
@@ -370,6 +372,8 @@ export function createPlay({ devices, stage, hud }) {
       buttons: ['Cancel', 'Restart'],
     });
     if (pick !== 1 || !s.game) return;
+    // an emulator that can't reset (the 3DS's) starts the game over instead
+    if (!s.game.restart) return start(s.sys, s.meta);
     s.game.restart();
     toast('Restarted');
   }

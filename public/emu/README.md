@@ -1,7 +1,7 @@
 # Emulator cores for the game players
 
-These are RetroArch with a libretro core, built for the browser (Emscripten,
-single-threaded, so the page needs no cross-origin isolation). They're served
+The GBA and DS players use RetroArch with a libretro core, built for the
+browser (Emscripten, single-threaded). The 3DS Player uses Azahar (below). They're served
 from here instead of a CDN, and each app only downloads its core when a game is
 first started.
 
@@ -40,6 +40,27 @@ To update: `npm pack @emulatorjs/core-melonds@<version>`, extract
 `melonds-wasm.data` (`tar xf` reads 7z on macOS), copy the two files here and
 update the hashes above. Check `nds-emu.js` still matches the runtime's API
 (`EJS_Runtime`, `simulate_input`, `save_state_info`, `load_state`, …).
+
+## 3DS Player: `3ds/`
+
+- Source: [lushkiwi/web-3ds](https://github.com/lushkiwi/web-3ds) at commit `aa8d128`:
+  the Azahar libretro core built to WebAssembly by `engines/azahar/scripts/build.sh`,
+  staged by `web/scripts/stage-engine.sh` (`web/public/engine/`), and copied here.
+  The worker-side files (`gaemboy3ds-*.js`) are that repo's `engines/azahar/web/`
+  files, unchanged. `src/os/apps/azahar.js` is its `web/src/engine/azahar.js`.
+  - `gaemboy3ds.js` sha256 `5c4dbd71092fd213e9b824ccd23d278cd6df25fe6c185933a4f92e6cf97a2fa1`
+  - `gaemboy3ds.wasm` sha256 `d358e763abc1a54b613eb18af42e390b039bd5e671acd9132d7ac8548f8269bc`
+- Azahar: GPL-3.0, <https://github.com/azahar-emu/azahar>; the web build is based on
+  [gaemboy-3ds-web](https://github.com/DomenicoGonnelli/gaemboy-3ds-web) (GPL-3.0).
+  The complete source, with our patches and build scripts, is the web-3ds repo above.
+- Driven by `src/os/apps/n3ds-emu.js`.
+- It runs on threads, so it needs a cross-origin-isolated page (COOP + COEP;
+  `server/index.mjs` and `vite.config.js` send them).
+- No BIOS, firmware, keys or system files are included. It plays decrypted dumps and homebrew.
+
+To update: build and stage the engine in web-3ds, copy `web/public/engine/*`
+(except `LICENSE.txt`) here and `web/src/engine/azahar.js` to `src/os/apps/`,
+and update the commit and hashes above.
 
 ## Licences
 

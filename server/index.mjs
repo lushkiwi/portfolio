@@ -95,6 +95,16 @@ async function find(urlPath) {
   return null;
 }
 
+// The 3DS Player's emulator runs on threads, which need SharedArrayBuffer, which
+// browsers only allow on a cross-origin-isolated page. `credentialless` (not
+// `require-corp`) keeps the GoatCounter script loading: other sites' files
+// still load, just without cookies. Browsers without it (Safari) ignore it and
+// the page isn't isolated, so the 3DS Player there says it can't play.
+const ISOLATION = {
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Embedder-Policy': 'credentialless',
+};
+
 async function serveStatic(req, res, url) {
   let hit = await find(url.pathname);
   // like Caddy's try_files: a page path that isn't a file gets the app
@@ -110,6 +120,7 @@ async function serveStatic(req, res, url) {
     'Cache-Control': url.pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'public, no-cache',
     'X-Content-Type-Options': 'nosniff',
     Vary: 'Accept-Encoding',
+    ...ISOLATION,
   };
   if (req.headers['if-none-match'] === etag) return send(res, 304, null, headers);
 

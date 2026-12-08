@@ -1,0 +1,83 @@
+/* ── 3DS Player (native px; the shared player styles are player.css) ──────── */
+
+.gb-n3ds {
+  --gb-soft: #f1c9cd;
+  --gb-plum: #a3283a;
+}
+
+/* the shelf: a warmer sky, and the game card's label well (11,9 26×24 of 48) */
+.gb-n3ds .gb-sky {
+  background:
+    radial-gradient(ellipse 70% 80% at 22% 60%, rgba(255, 255, 255, 0.16), transparent 70%),
+    linear-gradient(#4a1220, #7d2232 55%, #b44a55);
+}
+.gb-n3ds .gb-label {
+  left: 29.3px;
+  top: 24px;
+  width: 69.3px;
+  height: 64px;
+}
+.gb-n3ds .gb-meta > p:not([class]) {
+  color: #f8e6e8;
+}
+.gb-n3ds .gb-addico {
+  background: linear-gradient(#c4505d, var(--gb-plum));
+}
+
+/* ── on the second 3DS (handhelds.css): 400×240 and 320×240 at 1.5× ──
+   The engine's canvas holds both screens, one above the other; the upper
+   screen shows its top half. The touch screen is a copy of the bottom. */
+.n3-frame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 600px;
+  height: 720px;
+  display: block;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.n3-touch {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 480px;
+  height: 360px;
+  display: block;
+  image-rendering: pixelated;
+  touch-action: none;
+  cursor: crosshair;
+}
+/* the shared notes, sized for the bigger screen */
+.hh-n3ds .hh-note p {
+  font-size: 22px;
+}
+.hh-n3ds .hh-spin {
+  width: 38px;
+  height: 38px;
+  border-width: 4px;
+}
+.hh-n3ds .hh-pause p {
+  font-size: 19px;
+  padding: 6px 20px;
+}
+.n3-stopped {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 48px;
+  background: rgba(8, 8, 12, 0.92);
+  text-align: center;
+  font-size: 18px;
+  line-height: 1.4;
+}
+.n3-stopped p {
+  margin: 0;
+}
+.n3-stopped b {
+  font-size: 22px;
+}

@@ -11,8 +11,12 @@
 
 const STORES = ['games', 'saves', 'states'];
 
-// openShelf('gba-player', { extensions: ['.gba'], maxRom }) → the shelf's API
-export function openShelf(dbName, { extensions, maxRom }) {
+// openShelf('gba-player', { extensions: ['.gba'], maxRom }) → the shelf's API.
+// Two options are for games too big to read into memory (the 3DS's run to
+// gigabytes): `large` keys a game by samples of it instead of all of it, and
+// keeps the file itself rather than a copy read into memory; `check(file)`
+// gives a reason a file can't be played, or ''.
+export function openShelf(dbName, { extensions, maxRom, large = false, check }) {
   let dbPromise = null;
   function db() {
     dbPromise ??= new Promise((resolve, reject) => {
@@ -49,21 +53,26 @@ export function openShelf(dbName, { extensions, maxRom }) {
       return (await get('games', id))?.rom || null;
     },
 
-    // addGame(file) → the game's metadata. Throws Error('type') or Error('size').
+    // addGame(file) → the game's metadata. Throws Error('type') or
+    // Error('size'), or an error with a `reason` from check().
     async addGame(file) {
+      const reason = check?.(file);
+      if (reason) throw Object.assign(new Error('check'), { reason });
       const ext = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
       if (!extensions.includes(ext)) throw new Error('type');
       if (file.size < 192 || file.size > maxRom) throw new Error('size');
-      const bytes = await file.arrayBuffer();
-      const id = await hash(bytes, file);
+      const bytes = large ? null : await file.arrayBuffer();
+      const id = large ? await sampleHash(file) : await hash(bytes, file);
       const existing = await get('games', id);
       if (existing) {
         const { rom, ...meta } = existing;
         return meta;
       }
       const meta = { id, name: prettyName(file.name), file: file.name, size: file.size, added: Date.now(), played: 0 };
-      // a Blob of its own, so the stored game doesn't hang on to the File handle
-      await put('games', { ...meta, rom: new Blob([bytes]) });
+      // a Blob of its own, so the stored game doesn't hang on to the File
+      // handle; a large one is handed over as it is, and the browser copies
+      // it into its storage without it passing through memory
+      await put('games', { ...meta, rom: large ? file : new Blob([bytes]) });
       persist();
       return meta;
     },
@@ -99,6 +108,22 @@ async function hash(bytes, file) {
     // no SubtleCrypto (an insecure origin): name and size will do
     return `${file.name}:${file.size}`;
   }
+}
+
+// A big file's key: SHA-256 over its size and nine 128 KB samples spread
+// through it, so adding it reads about a megabyte, not gigabytes.
+async function sampleHash(file) {
+  const n = Math.min(file.size, 128 * 1024);
+  const at = file.size <= n ? [0] : Array.from({ length: 9 }, (_, i) => Math.floor(((file.size - n) * i) / 8));
+  const parts = await Promise.all(at.map((a) => file.slice(a, a + n).arrayBuffer()));
+  const bytes = new Uint8Array(8 + parts.reduce((t, p) => t + p.byteLength, 0));
+  new DataView(bytes.buffer).setBigUint64(0, BigInt(file.size), true);
+  let o = 8;
+  for (const p of parts) {
+    bytes.set(new Uint8Array(p), o);
+    o += p.byteLength;
+  }
+  return hash(bytes.buffer, file);
 }
 
 // "Some_Game (USA) [!].gba" → "Some Game"

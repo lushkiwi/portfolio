@@ -147,7 +147,14 @@ export const mountPredictor = (project) => ({ top, bottom, ui }) => {
   frame.title = `${project.name}, live at ${host}`;
   frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox');
   frame.setAttribute('referrerpolicy', 'no-referrer');
+  // The page is cross-origin isolated (for the 3DS Player), so another site
+  // can only be framed without its cookies (credentialless). Firefox has the
+  // isolation but not that, and would block the site: it goes straight to the
+  // way out instead.
+  const blocked = window.crossOriginIsolated && !('credentialless' in HTMLIFrameElement.prototype);
+  if (window.crossOriginIsolated) frame.credentialless = true;
   frame.addEventListener('load', () => {
+    if (blocked) return;
     clearTimeout(timer);
     status.hidden = true;
     load.classList.remove('is-going');
@@ -165,7 +172,7 @@ export const mountPredictor = (project) => ({ top, bottom, ui }) => {
     // Set src after the load listener so a cached page can't load unheard.
     // A reload re-assigns it, which loads the page again without any request
     // to the prediction API until someone uses the site.
-    frame.src = project.embed;
+    if (!blocked) frame.src = project.embed;
     // a late load still wins: the load handler hides all this again
     timer = setTimeout(() => {
       loading.hidden = true;
@@ -173,7 +180,7 @@ export const mountPredictor = (project) => ({ top, bottom, ui }) => {
       load.classList.remove('is-going');
       load.classList.add('is-fail');
       if (view === 'live') ui.nav(bottom, { initial: 'fail', cursor: 'ring' });
-    }, LOAD_TIMEOUT);
+    }, blocked ? 0 : LOAD_TIMEOUT);
   };
 
   // zoom: the site is laid out at ZOOMS[z] CSS px wide and scaled to fit

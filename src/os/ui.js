@@ -17,6 +17,7 @@ export const ICONS = {
   mail: svg('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7.5l8.5 6 8.5-6"/>'),
   gba: svg('<rect x="2" y="6.5" width="20" height="11" rx="4"/><rect x="8" y="9" width="8" height="6" rx="1"/><path d="M4.6 12h2M5.6 11v2"/><path d="M17.6 11.2h.01M19.2 13h.01" stroke-width="2.4"/>'),
   nds: svg('<rect x="4" y="2.5" width="16" height="8.5" rx="1.8"/><rect x="4" y="13" width="16" height="8.5" rx="1.8"/><rect x="8" y="4.8" width="8" height="4" rx=".5"/><rect x="8.5" y="15.3" width="7" height="4" rx=".5"/><path d="M5.6 17.3h1.2M17.4 16.6h.01M17.4 18.2h.01"/>'),
+  n3ds: svg('<rect x="2.5" y="2.5" width="19" height="8.8" rx="1.8"/><rect x="4" y="12.7" width="16" height="8.8" rx="1.8"/><rect x="6" y="4.6" width="12" height="4.6" rx=".5"/><rect x="8.6" y="14.6" width="6.8" height="4.8" rx=".5"/><circle cx="6.3" cy="15.9" r=".9"/><path d="M17.6 15.4h.01M17.6 18.4h.01"/>'),
   plane: svg('<path d="M21 4L3 11l6.5 2.5z"/><path d="M21 4l-8.5 16-3-6.5"/><path d="M9.5 13.5L21 4"/>'),
   gear: svg('<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="6.8"/><path d="M12 2.5v2.7M12 18.8v2.7M2.5 12h2.7M18.8 12h2.7M5.3 5.3l1.9 1.9M16.8 16.8l1.9 1.9M5.3 18.7l1.9-1.9M16.8 7.2l1.9-1.9"/>'),
   pin: svg('<path d="M12 21s6.5-5.6 6.5-11A6.5 6.5 0 0 0 5.5 10c0 5.4 6.5 11 6.5 11z"/><circle cx="12" cy="10" r="2.3"/>'),

@@ -13,6 +13,7 @@ import { mount as mountContact } from './apps/contact.js';
 import { mount as mountGame } from './apps/game.js';
 import { mount as mountGba } from './apps/gba.js';
 import { mount as mountNds } from './apps/nds.js';
+import { mount as mountN3ds } from './apps/n3ds.js';
 import { mount as mountSettings } from './apps/settings.js';
 
 export function buildApps() {
@@ -34,6 +35,7 @@ export function buildApps() {
     { id: 'game', title: 'Paper Pilot', short: 'Paper Pilot', subtitle: 'A quick game. Thread the plane through the gates.', color: '#6366f1', icon: ICONS.plane, mount: mountGame },
     { id: 'gba', title: 'GBA Player', short: 'GBA', subtitle: 'Play your own Game Boy Advance games, right on this device', color: '#5146b8', icon: ICONS.gba, mount: mountGba },
     { id: 'nds', title: 'DS Player', short: 'DS', subtitle: 'Play your own Nintendo DS games, both screens and touch, right on this device', color: '#2d6f9e', icon: ICONS.nds, mount: mountNds },
+    { id: 'n3ds', title: '3DS Player', short: '3DS', subtitle: 'Play your own 3DS games, both screens and touch, on a second 3DS', color: '#a3283a', icon: ICONS.n3ds, mount: mountN3ds },
     { id: 'settings', title: 'Settings', subtitle: 'Shell colour, screen and power', color: '#64748b', icon: ICONS.gear, mount: mountSettings },
   ];
 }

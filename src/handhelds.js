@@ -1,5 +1,5 @@
-// The other two handhelds on the stage: a Game Boy Advance and a DS Lite. A
-// game started from the GBA Player or the DS Player on the 3DS is played on
+// The other handhelds on the stage: a Game Boy Advance, a DS Lite and a second
+// 3DS. A game started from the GBA, DS or 3DS Player on the 3DS is played on
 // one of these, which slides in to take the 3DS's place (main.js moves them;
 // play.js runs the game on them).
 //
@@ -22,7 +22,7 @@
 //   poseShut  how it sits while shut, turned up to `pose` as it opens
 import * as THREE from 'three';
 import { CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
-import { roundedSlab, domeButton, barrel, canvasTexture, decalMat, buttonSet, LABEL_FONT, GAP } from './device.js';
+import { roundedSlab, domeButton, barrel, canvasTexture, decalMat, buttonSet, LABEL_FONT, GAP, createDevice, SPEC } from './device.js';
 import './handhelds.css';
 
 const DEG = Math.PI / 180;
@@ -461,5 +461,51 @@ export function createDsLite() {
     leds: [led],
     screens: { top, bottom },
     extra: { setOpen },
+  });
+}
+
+// ── a second 3DS ─────────────────────────────────────────────────────────────
+// For the 3DS Player's games: the same console the site runs on (device.js),
+// in another colour (main.js picks it), opened out the same way. Its screens
+// are DOM like the others', at the 3DS's own 1.5×: 600×360 and 480×360.
+export function create3ds() {
+  const d = createDevice();
+  const { HB, LID_Y0, LID_H, HINGE, OPEN_ANGLE, TOP, BOT } = SPEC;
+  const top = makeScreen(d.topAnchor, TOP.px, TOP.w, 'n3ds');
+  const bottom = makeScreen(d.bottomAnchor, BOT.px, BOT.w, 'n3ds');
+  // the slider's own position, all the way down: it does nothing here
+  d.setDepth(0);
+
+  const pose = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 90 * DEG - (Math.PI - OPEN_ANGLE) / 2);
+  const closedPivot = new THREE.Vector3(0, (LID_Y0 + LID_H - HB) / 2, 0);
+  const pivot = new THREE.Vector3();
+  const setOpen = (k) => {
+    d.setLidAngle(OPEN_ANGLE * k);
+    d.group.position.copy(pivot.lerpVectors(closedPivot, HINGE, k)).negate();
+    for (const sc of [top, bottom]) sc.el.style.visibility = k > 0.97 ? '' : 'hidden';
+  };
+  setOpen(0);
+  const poseShut = new THREE.Quaternion()
+    .setFromAxisAngle(new THREE.Vector3(0, 0, 1), 4 * DEG)
+    .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 50 * DEG))
+    .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -26 * DEG));
+  return finish({
+    group: d.group,
+    pivot: closedPivot,
+    pose,
+    poseShut,
+    fit: [96, 114],
+    fitNarrow: [66, 110],
+    openTime: 1.1,
+    buttons: d,
+    leds: [],
+    screens: { top, bottom },
+    extra: {
+      setOpen,
+      setPower: (on) => d.setPower(on),
+      setShellColor: (hex) => d.setShellColor(hex),
+      // the Circle Pad is a stick here, not four directions (main.js)
+      stick: true,
+    },
   });
 }

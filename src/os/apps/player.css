@@ -232,6 +232,11 @@
   background: #d9ebf8;
   box-shadow: inset 0 0 0 1px #a3c9e6;
 }
+.gb-n3ds .gb-tag.gb-tag-in {
+  color: #8a1f2f;
+  background: #f8dfe2;
+  box-shadow: inset 0 0 0 1px #e9aab2;
+}
 .gb-tag-in svg {
   width: 8px;
   height: 8px;

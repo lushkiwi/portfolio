@@ -30,6 +30,11 @@
 //                            handheld first comes on with a game (play.js)
 //   attach(ctx)              optional: wires up the handheld's touch screen
 //                            (see nds.js) → { lift() }
+//   saves                    optional: false when its in-game saves can't be
+//                            exported or imported as a .sav (the 3DS's are
+//                            whole folders, kept by its emulator)
+//   unsupported()            optional: why this browser can't play its games,
+//                            or ''
 import { glyph } from '../kit.js';
 import { esc, when, gameHue as hue } from '../ui.js';
 import { keys, keyOf, keyName, RESERVED, BUTTON_NAME, HINT_NAME } from '../keymap.js';
@@ -203,7 +208,7 @@ export function player(sys) {
       <div class="gb-meta">
         <p class="gb-kicker">${esc(sys.name)}</p>
         <h2>${esc(sys.welcome.title)}</h2>
-        <p>${esc(sys.welcome.text)}</p>
+        <p>${esc(sys.unsupported?.() || sys.welcome.text)}</p>
       </div>`;
 
     const controlsCard = () => `
@@ -224,7 +229,11 @@ export function player(sys) {
           <p class="gb-kicker${now ? ' gb-kicker-in' : ''}">${now ? `In the ${esc(sys.device)}, waiting` : g.played ? `Played ${when(g.played)}` : 'Not played yet'}</p>
           <h2>${esc(g.name)}</h2>
           <ul>
-            <li class="${i.save ? 'is-yes' : ''}">${i.save ? 'In-game save on this device' : 'No in-game save yet'}</li>
+            ${
+              sys.saves === false
+                ? `<li class="${g.played ? 'is-yes' : ''}">${g.played ? 'In-game saves kept on this device' : 'In-game saves stay on this device'}</li>`
+                : `<li class="${i.save ? 'is-yes' : ''}">${i.save ? 'In-game save on this device' : 'No in-game save yet'}</li>`
+            }
             <li class="${i.state ? 'is-yes' : ''}">${i.state ? `Save state from ${when(i.state.at)}` : 'No save state'}</li>
           </ul>
           <p class="gb-keys">${glyph('a')}${now ? 'Go back to it' : `Play on the ${esc(sys.short)}`}<span></span>${glyph('x')}Options</p>
@@ -239,9 +248,12 @@ export function player(sys) {
           last = await shelf.addGame(file);
           track(`play/${sys.id}/added`, `${sys.id.toUpperCase()}: added a game`);
         } catch (err) {
-          track(`play/${sys.id}/add-rejected/${['type', 'size'].includes(err.message) ? err.message : 'storage'}`, `${sys.id.toUpperCase()}: a game couldn’t be added (${['type', 'size'].includes(err.message) ? `wrong ${err.message}` : 'storage'})`);
+          const why = ['type', 'size', 'check'].includes(err.message) ? err.message : 'storage';
+          track(`play/${sys.id}/add-rejected/${why}`, `${sys.id.toUpperCase()}: a game couldn’t be added (${why === 'storage' ? 'storage' : why === 'check' ? 'can’t be played' : `wrong ${why}`})`);
           problems.push(
-            err.message === 'type'
+            err.reason
+              ? `“${file.name}”: ${err.reason}`
+              : err.message === 'type'
               ? `“${file.name}” isn’t a game this player knows. ${sys.typeHelp}`
               : err.message === 'size'
                 ? `“${file.name}” doesn’t look like a game (it’s the wrong size).`
@@ -257,21 +269,22 @@ export function player(sys) {
     async function options(g) {
       if (!g) return;
       const i = info.get(g.id) || {};
+      const saves = sys.saves !== false;
       const pick = await ui.dialog({
         skin: 'home',
-        html: `<div><b>${esc(g.name)}</b><small class="gb-dsub">${mb(g.size)} · ${i.save ? 'has an in-game save' : 'no in-game save yet'}</small></div>`,
-        buttons: [
-          { label: 'Back', glyph: 'b' },
-          { label: 'Saves', glyph: 'a' },
-          { label: 'Remove' },
-        ],
-        focus: 1,
+        html: `<div><b>${esc(g.name)}</b><small class="gb-dsub">${mb(g.size)}${saves ? ` · ${i.save ? 'has an in-game save' : 'no in-game save yet'}` : ''}</small></div>`,
+        buttons: saves
+          ? [{ label: 'Back', glyph: 'b' }, { label: 'Saves', glyph: 'a' }, { label: 'Remove' }]
+          : [{ label: 'Back', glyph: 'b' }, { label: 'Remove' }],
+        focus: saves ? 1 : 0,
       });
-      if (pick === 1) return saveFile(g);
-      if (pick === 2) {
+      if (saves && pick === 1) return saveFile(g);
+      if (pick === (saves ? 2 : 1)) {
         const sure = await ui.dialog({
           skin: 'home',
-          html: `<div>Remove <b>${esc(g.name)}</b>?\n\n${isIn(g.id) ? `It’s in the ${esc(sys.device)} now, and closes. ` : ''}Its saves on this device go too. Export the in-game save first to keep it.</div>`,
+          html: `<div>Remove <b>${esc(g.name)}</b>?\n\n${isIn(g.id) ? `It’s in the ${esc(sys.device)} now, and closes. ` : ''}${
+            saves ? 'Its saves on this device go too. Export the in-game save first to keep it.' : 'Its in-game saves stay on this device, for if you add it again.'
+          }</div>`,
           buttons: [
             { label: 'Cancel', glyph: 'b' },
             { label: 'Remove', glyph: 'a' },
@@ -333,6 +346,12 @@ export function player(sys) {
       if (!meta) return;
       if (!games) {
         await ui.dialog({ skin: 'home', text: 'Games play on the full console page.', buttons: [{ label: 'OK', glyph: 'a' }] });
+        return;
+      }
+      const why = sys.unsupported?.();
+      if (why) {
+        track(`play/${sys.id}/failed-unsupported`, `${sys.id.toUpperCase()}: this browser can’t play`);
+        await ui.dialog({ skin: 'home', text: why, buttons: [{ label: 'OK', glyph: 'a' }] });
         return;
       }
       const now = running();

@@ -462,6 +462,37 @@ function cached(key, make, fresh) {
 }
 const stats = (days, fresh) => cached(`range:${days}`, () => collect(days), fresh);
 
+// ── app opens, for everyone ────────────────────────────────────────────────
+// The home menu's coin counter quietly shows how many visitors have opened the
+// selected app. Public, so it's one small answer kept half an hour: however
+// many people load the page, GoatCounter sees a few calls an hour at most.
+const OPENS_FROM = '2026-11-27'; // the first day apps were counted
+const OPENS_FRESH = 30 * 60e3;
+const opensCache = { at: 0, data: null, pending: null };
+async function countOpens() {
+  const tz = await siteZone();
+  const span = { start: iso(midnight(tz, OPENS_FROM)), end: iso(midnight(tz, addDays(dayIn(tz), 1)) - 1000) };
+  const opens = {};
+  for (const h of await allHits(span, { daily: true })) {
+    const m = h.event && /^\/?app\/([a-z0-9-]+)$/.exec(h.path);
+    if (m) opens[m[1]] = (opens[m[1]] || 0) + h.count;
+  }
+  return { updated: new Date().toISOString(), opens };
+}
+function appOpens() {
+  if (opensCache.data && Date.now() - opensCache.at < OPENS_FRESH) return opensCache.data;
+  opensCache.pending ||= countOpens()
+    .then((data) => Object.assign(opensCache, { at: Date.now(), data }).data)
+    .catch((err) => {
+      if (!opensCache.data) throw err;
+      opensCache.at = Date.now() - OPENS_FRESH + 5 * 60e3; // keep the old numbers, try again in five minutes
+      console.error('opens:', err.message || err);
+      return opensCache.data;
+    })
+    .finally(() => (opensCache.pending = null));
+  return opensCache.pending;
+}
+
 // ── visitor journeys ───────────────────────────────────────────────────────
 // The stats API has only totals. GoatCounter's export has every hit, with an
 // anonymous session id that ties one visit's page view and events together,
@@ -851,6 +882,16 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://local');
     if (url.pathname === '/stats' || url.pathname.startsWith('/stats/')) return await serveStats(req, res, url);
+    if (url.pathname === '/api/opens' && req.method === 'GET') {
+      if (!statsReady) return send(res, 404, 'Not found');
+      try {
+        const body = JSON.stringify(await appOpens());
+        return send(res, 200, body, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=600', 'Content-Length': Buffer.byteLength(body) });
+      } catch (err) {
+        console.error(err);
+        return send(res, 503, '{}', { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      }
+    }
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed', { Allow: 'GET, HEAD' });
     return await serveStatic(req, res, url);
   } catch (err) {

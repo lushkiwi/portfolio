@@ -22,6 +22,45 @@ const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const LEAVE_MS = 140;
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+// The coin counter is an easter egg: it shows how many visitors have opened
+// the selected app (a folder: everything in it), from the server's cached
+// GoatCounter numbers. Until they arrive, or without them (the dev server),
+// it shows Paper Pilot's best score, as it always did.
+const RENAMED = { 'kalshi-weather-bot': 'prediction-markets' }; // old app ids still in the counts
+let opens = null;
+let opensAt = 0;
+let opensLoading = null;
+function loadOpens() {
+  if (opensLoading || (opens && Date.now() - opensAt < 10 * 60e3)) return opensLoading;
+  opensLoading = fetch('/api/opens')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => {
+      if (!d?.opens) return;
+      opens = {};
+      for (const [k, n] of Object.entries(d.opens)) opens[RENAMED[k] || k] = (opens[RENAMED[k] || k] || 0) + n;
+      opensAt = Date.now();
+    })
+    .catch(() => {})
+    .finally(() => (opensLoading = null));
+  return opensLoading;
+}
+// roll a number up (or down) to n, like the handheld's coin counter
+function countTo(el, n) {
+  cancelAnimationFrame(el._roll);
+  const from = Number(el.textContent) || 0;
+  if (from === n || reducedMotion()) {
+    el.textContent = n;
+    return;
+  }
+  const t0 = performance.now();
+  const tick = (now) => {
+    const k = Math.min(1, (now - t0) / 320);
+    el.textContent = Math.round(from + (n - from) * (1 - (1 - k) ** 3));
+    if (k < 1) el._roll = requestAnimationFrame(tick);
+  };
+  el._roll = requestAnimationFrame(tick);
+}
+
 export class OS {
   constructor({ top, bottom, system }) {
     this.top = top;
@@ -165,6 +204,25 @@ export class OS {
 
     this.startClock();
     this.setRows(this.rows);
+    loadOpens()?.then(() => this.state === 'home' && this.showCoins());
+  }
+
+  // the coin counter for the selected entry (see loadOpens above)
+  showCoins() {
+    const el = this.top.querySelector('.hm-coins');
+    const e = this.items[this.sel];
+    if (!el || !e) return;
+    if (!opens) {
+      el.textContent = loadBest();
+      return;
+    }
+    const ids = e.kind === 'app' ? [e.id] : e.folder.apps.map((j) => this.apps[j].id);
+    const n = ids.reduce((sum, id) => sum + (opens[id] || 0), 0);
+    countTo(el, n);
+    const what = e.kind === 'app' ? 'opened this' : 'opened something in this folder';
+    const line = `${n} ${n === 1 ? 'visitor has' : 'visitors have'} ${what}`;
+    el.title = line;
+    this.top.querySelector('.hm-coin').title = line;
   }
 
   startClock() {
@@ -304,6 +362,7 @@ export class OS {
 
     this.balloon.textContent = app.title;
     this.syncOverlays();
+    this.showCoins();
 
     this.top.querySelector('.hm-banner').innerHTML = `
       <div class="hm-float d3" style="--z:14">

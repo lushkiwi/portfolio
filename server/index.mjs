@@ -259,35 +259,91 @@ function gc(endpoint, params = {}) {
   return p;
 }
 
-const day = (d) => d.toISOString().slice(0, 10);
-const RANGES = new Set([7, 30, 90]);
-const cache = new Map(); // days → { at, data }
-const FRESH = 5 * 60e3;
+// ── days in the site's time zone ───────────────────────────────────────────
+// GoatCounter counts days in the time zone set on the site, so a "day" here
+// is midnight to midnight there; the API takes exact UTC times.
+let zone = '';
+async function siteZone() {
+  if (zone) return zone;
+  const raw = String((await gc('/me')).user?.settings?.timezone || 'UTC'); // e.g. "US.America/Chicago"
+  const tz = raw.includes('.') ? raw.slice(raw.indexOf('.') + 1) : raw;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    zone = tz;
+  } catch {
+    zone = 'UTC';
+  }
+  return zone;
+}
+const dayIn = (tz, t = Date.now()) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(t);
+// how far ahead of UTC the zone is at instant t, in ms
+function offsetAt(tz, t) {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' })
+      .formatToParts(t)
+      .map((x) => [x.type, Number(x.value)]),
+  );
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(t / 1000) * 1000;
+}
+// the instant day d (YYYY-MM-DD) begins in the zone
+function midnight(tz, d) {
+  const guess = Date.parse(`${d}T00:00:00Z`);
+  const t = guess - offsetAt(tz, guess);
+  return guess - offsetAt(tz, t); // again, in case a clock change falls between
+}
+const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+const iso = (t) => new Date(t).toISOString().replace(/\.\d{3}Z$/, 'Z');
+const daysFrom = (first, last) => {
+  const out = [];
+  for (let d = first; d <= last && out.length < 400; d = addDays(d, 1)) out.push(d);
+  return out;
+};
 
-async function collect(days) {
-  const end = new Date(Date.now() + 864e5); // through today, wherever the site's day ends
-  const start = new Date(Date.now() - (days - 1) * 864e5);
-  const span = { start: day(start), end: day(end) };
+// the last `days` days through today, or the one day `day`
+async function spanOf({ days, day }) {
+  const tz = await siteZone();
+  const last = day || dayIn(tz);
+  const first = day || addDays(last, -(days - 1));
+  return { tz, first, last, start: iso(midnight(tz, first)), end: iso(midnight(tz, addDays(last, 1)) - 1000) };
+}
 
-  // every path and event, a page of 100 at a time
+// every path and event in a span, a page of 100 at a time
+async function allHits(span, extra = {}) {
   const hits = [];
   for (let page = 0; page < 10; page++) {
-    const r = await gc('/stats/hits', { ...span, limit: 100, daily: true, exclude_paths: hits.map((h) => h.path_id).join(',') });
+    const r = await gc('/stats/hits', { start: span.start, end: span.end, limit: 100, ...extra, exclude_paths: hits.map((h) => h.path_id).join(',') });
     hits.push(...r.hits);
     if (!r.more || !r.hits.length) break;
   }
+  return hits;
+}
+
+// where the visitors to these paths came from and what they used
+async function breakdowns(span, ids, names = ['locations', 'toprefs', 'browsers', 'systems', 'sizes']) {
+  const out = {};
+  for (const name of names) {
+    out[name] = ids.length ? (await gc(`/stats/${name}`, { start: span.start, end: span.end, include_paths: ids.join(','), limit: 20 })).stats || [] : [];
+  }
+  const plain = (rows) => rows.map((r) => ({ name: r.name, count: r.count }));
+  return {
+    ...(out.toprefs && { toprefs: out.toprefs.map((r) => ({ name: r.name || '(direct or unknown)', count: r.count })) }),
+    ...(out.campaigns && { campaigns: plain(out.campaigns) }),
+    ...(out.locations && { locations: out.locations.map((r) => ({ id: r.id || '', name: r.name || r.id || '(unknown)', count: r.count })) }),
+    ...(out.browsers && { browsers: plain(out.browsers) }),
+    ...(out.systems && { systems: plain(out.systems) }),
+    ...(out.sizes && { sizes: out.sizes.filter((r) => r.count).map((r) => ({ name: r.id, count: r.count })) }),
+  };
+}
+
+const RANGES = new Set([7, 30, 90]);
+const pathOf = (h) => ({ id: h.path_id, path: h.path, title: h.title, count: h.count });
+
+async function collect(days) {
+  const span = await spanOf({ days });
+  const hits = await allHits(span, { daily: true });
   const pages = hits.filter((h) => !h.event);
   // breakdowns over the page views only: events would count each visitor again
-  const only = { ...span, include_paths: pages.map((h) => h.path_id).join(','), limit: 20 };
-  const list = async (name) => (pages.length ? (await gc(`/stats/${name}`, only)).stats : []);
-  const [toprefs, campaigns, locations, browsers, systems, sizes] = [
-    await list('toprefs'),
-    await list('campaigns'),
-    await list('locations'),
-    await list('browsers'),
-    await list('systems'),
-    await list('sizes'),
-  ];
+  const b = await breakdowns(span, pages.map((h) => h.path_id), ['toprefs', 'campaigns', 'locations', 'browsers', 'systems', 'sizes']);
 
   // visitors per day, all pages together
   const perDay = new Map();
@@ -295,41 +351,90 @@ async function collect(days) {
 
   return {
     days,
-    start: span.start,
-    end: day(new Date()),
+    start: span.first,
+    end: span.last,
+    tz: span.tz,
     updated: new Date().toISOString(),
     site: env.site,
     visitors: pages.reduce((n, h) => n + h.count, 0),
-    daily: [...perDay].sort(([a], [b]) => a.localeCompare(b)).map(([d, n]) => ({ day: d, n })),
-    pages: pages.map((h) => ({ path: h.path, title: h.title, count: h.count })),
-    events: hits.filter((h) => h.event).map((h) => ({ path: h.path, title: h.title, count: h.count })),
-    toprefs: toprefs.map((r) => ({ name: r.name || '(direct or unknown)', count: r.count })),
-    campaigns: campaigns.map((r) => ({ name: r.name, count: r.count })),
-    locations: locations.map((r) => ({ name: r.name || r.id, count: r.count })),
-    browsers: browsers.map((r) => ({ name: r.name, count: r.count })),
-    systems: systems.map((r) => ({ name: r.name, count: r.count })),
-    sizes: sizes.filter((r) => r.count).map((r) => ({ name: r.id, count: r.count })),
+    daily: daysFrom(span.first, span.last).map((d) => ({ day: d, n: perDay.get(d) || 0 })),
+    pages: pages.map(pathOf),
+    events: hits.filter((h) => h.event).map(pathOf),
+    ...b,
   };
 }
 
-async function stats(days, fresh) {
-  const hit = cache.get(days);
-  if (hit && !fresh && Date.now() - hit.at < FRESH) return hit.data;
-  // one fetch per range at a time, however many tabs ask
+// hourly visitors on one day, from /stats/hits rows fetched with daily=false
+function hourly(rows, d) {
+  const hours = Array(24).fill(0);
+  for (const h of rows) for (const s of h.stats || []) if (s.day === d) (s.hourly || []).forEach((n, i) => i < 24 && (hours[i] += n || 0));
+  return hours;
+}
+
+// one day: visitors by hour, where they came from, and everything they did
+async function dayDetail(d) {
+  const span = await spanOf({ day: d });
+  const hits = await allHits(span, { daily: false });
+  const pages = hits.filter((h) => !h.event);
+  return {
+    day: d,
+    tz: span.tz,
+    visitors: pages.reduce((n, h) => n + h.count, 0),
+    hourly: hourly(pages, d),
+    pages: pages.map(pathOf),
+    events: hits.filter((h) => h.event).map(pathOf),
+    ...(await breakdowns(span, pages.map((h) => h.path_id))),
+  };
+}
+
+// some paths or events, over the range or on one day: who, from where, on what
+async function pathDetail(ids, when) {
+  const span = await spanOf(when);
+  const r = await gc('/stats/hits', { start: span.start, end: span.end, include_paths: ids.join(','), daily: !when.day, limit: 100 });
+  const perDay = new Map();
+  for (const h of r.hits) for (const s of h.stats || []) perDay.set(s.day, (perDay.get(s.day) || 0) + (s.daily || 0));
+  return {
+    tz: span.tz,
+    visitors: r.hits.reduce((n, h) => n + h.count, 0),
+    paths: r.hits.map(pathOf),
+    ...(when.day ? { hourly: hourly(r.hits, when.day) } : { daily: daysFrom(span.first, span.last).map((d) => ({ day: d, n: perDay.get(d) || 0 })) }),
+    ...(await breakdowns(span, ids)),
+  };
+}
+
+// a country's states or regions, for these paths (GoatCounter has them for some countries only)
+async function regionDetail(ids, country, when) {
+  const span = await spanOf(when);
+  const r = await gc(`/stats/locations/${country}`, { start: span.start, end: span.end, include_paths: ids.join(','), limit: 50 });
+  return { regions: (r.stats || []).map((x) => ({ name: x.name || '', count: x.count })) };
+}
+
+// answers kept five minutes; one fetch per question at a time, however many tabs ask
+const cache = new Map(); // key → { at, data, pending }
+const FRESH = 5 * 60e3;
+function cached(key, make, fresh) {
+  const hit = cache.get(key);
+  if (hit?.data && !fresh && Date.now() - hit.at < FRESH) return hit.data;
   if (hit?.pending) return hit.pending;
-  const pending = collect(days)
+  const pending = make()
     .then((data) => {
-      cache.set(days, { at: Date.now(), data });
+      cache.delete(key); // re-added at the end: the oldest go first below
+      cache.set(key, { at: Date.now(), data });
+      for (const [k, v] of cache) {
+        if (cache.size <= 300) break;
+        if (!v.pending) cache.delete(k);
+      }
       return data;
     })
     .catch((err) => {
-      if (hit?.data) cache.set(days, hit);
-      else cache.delete(days);
+      if (hit?.data) cache.set(key, { at: hit.at, data: hit.data });
+      else cache.delete(key);
       throw err;
     });
-  cache.set(days, { ...hit, pending });
+  cache.set(key, { ...hit, pending });
   return pending;
 }
+const stats = (days, fresh) => cached(`range:${days}`, () => collect(days), fresh);
 
 // ── /stats ─────────────────────────────────────────────────────────────────
 const PRIVATE = {
@@ -397,6 +502,40 @@ async function serveStats(req, res, url) {
     const days = Number(url.searchParams.get('days'));
     try {
       const body = JSON.stringify(await stats(RANGES.has(days) ? days : 30, url.searchParams.has('fresh')));
+      return send(res, 200, body, json(body));
+    } catch (err) {
+      console.error(err);
+      const body = JSON.stringify({ error: 'goatcounter', message: String(err.message || err) });
+      return send(res, 502, body, json(body));
+    }
+  }
+
+  // details for one day, some events, or a country's regions, on demand:
+  //   ?day=2026-12-02                    that day
+  //   ?ids=1,2&days=30 (or &day=…)       those paths or events
+  //   ?ids=1,2&country=US&days=30        that country's regions, for those
+  if (route === '/stats/detail' && req.method === 'GET') {
+    if (!signedIn(req)) {
+      const body = JSON.stringify({ error: 'signed-out' });
+      return send(res, 401, body, json(body));
+    }
+    const q = url.searchParams;
+    const d = q.get('day') || '';
+    const okDay = /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`));
+    const days = RANGES.has(Number(q.get('days'))) ? Number(q.get('days')) : 30;
+    const when = okDay ? { day: d } : { days };
+    const ids = [...new Set((q.get('ids') || '').split(','))].filter((x) => /^\d{1,15}$/.test(x)).slice(0, 60);
+    const country = q.get('country') || '';
+    let key, make;
+    if (country && /^[A-Z]{2}$/.test(country) && ids.length) [key, make] = [`region:${country}:${ids}:${d || days}`, () => regionDetail(ids, country, when)];
+    else if (!country && ids.length) [key, make] = [`paths:${ids}:${d || days}`, () => pathDetail(ids, when)];
+    else if (!country && okDay) [key, make] = [`day:${d}`, () => dayDetail(d)];
+    else {
+      const body = JSON.stringify({ error: 'bad-request' });
+      return send(res, 400, body, json(body));
+    }
+    try {
+      const body = JSON.stringify(await cached(key, make, q.has('fresh')));
       return send(res, 200, body, json(body));
     } catch (err) {
       console.error(err);

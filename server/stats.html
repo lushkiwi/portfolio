@@ -145,13 +145,12 @@
       .tbl th { text-align: right; color: var(--muted); font-weight: 700; font-size: 12px; padding: 6px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
       .tbl th:first-child, .tbl td:first-child { text-align: left; }
       .tbl td { text-align: right; padding: 7px 6px; border-bottom: 1px solid var(--grid); font-weight: 700; }
-      .tbl td:first-child { font-weight: 600; max-width: 0; width: 55%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .tbl td:first-child { font-weight: 600; max-width: 0; min-width: 76px; width: 55%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .tbl td.zero { color: var(--faint); font-weight: 600; }
       .scroll-x { overflow-x: auto; }
 
       /* ── column chart ── */
       .chart { position: relative; }
-      .chart { min-height: 220px; }
       .chart svg { display: block; overflow: visible; }
       .chart .gridline { stroke: var(--grid); stroke-width: 1; }
       .chart .axis { fill: var(--muted); font-size: 11px; font-family: inherit; }
@@ -176,6 +175,46 @@
       }
       .tip.on { opacity: 1; }
 
+      /* ── things that open: rows, tiles, days ── */
+      .x { cursor: pointer; }
+      .chev {
+        display: inline-block; width: 0.9em; margin-right: 2px; color: var(--faint);
+        font-weight: 800; transition: transform 0.12s; transform-origin: 40% 55%;
+      }
+      [aria-expanded='true'] .chev { transform: rotate(90deg); color: var(--text); }
+      .bar.x[aria-expanded='true'], .bad-row.x[aria-expanded='true'] { background: var(--surface-2); }
+      .bad-row.x { border-radius: 8px; }
+      .bad-row.x:hover { background: var(--surface-2); }
+      .drawer { list-style: none; margin: 4px 0 12px 8px; padding: 10px 0 4px 12px; border-left: 2px solid var(--series-soft); min-width: 0; }
+      .tbl tr.x:hover td { background: var(--surface-2); }
+      .tbl tr.x[aria-expanded='true'] td { background: var(--surface-2); }
+      .tbl tr.drawer td {
+        text-align: left; font-weight: 400; white-space: normal; overflow: visible; max-width: none; width: auto;
+        padding: 4px 0 14px 8px; border-bottom: 1px solid var(--grid);
+      }
+      .tbl tr.drawer td > .drawer-in { border-left: 2px solid var(--series-soft); padding: 8px 0 2px 12px; }
+      .tile.x:hover { filter: brightness(0.985); }
+      .tile.x[aria-expanded='true'] { border-color: var(--series); box-shadow: inset 0 0 0 1px var(--series); }
+      .tile-drawer { margin-bottom: 12px; }
+      .tile-drawer h2 { margin-bottom: 8px; }
+      .dz-head { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
+      .dz-head b { color: var(--text); }
+      .dz-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 6px 18px; margin-top: 6px; }
+      .mini { min-width: 0; }
+      .mini.wide { grid-column: 1 / -1; }
+      .mini h4 { margin: 8px 6px 4px; font-size: 12px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+      .note { color: var(--muted); font-size: 12.5px; margin: 8px 6px 0; }
+      .chart .hit.pick { cursor: pointer; }
+      .chart .hit.pick:focus-visible { outline: none; stroke: var(--focus); stroke-width: 2; }
+      .chart .col.sel { fill: var(--accent); }
+      .day-panel { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 14px; }
+      .day-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; }
+      .day-head h3 { margin: 0 4px; font-size: 17px; font-weight: 800; }
+      .day-head .count { color: var(--muted); font-weight: 700; font-size: 14px; }
+      .day-head .spacer { flex: 1; }
+      .btn.sm { padding: 3px 10px; font-size: 13px; }
+      .btn:disabled { opacity: 0.4; cursor: default; }
+      .empty.bad { color: var(--critical); font-weight: 700; }
       footer { color: var(--muted); font-size: 13px; margin: 28px 4px 0; }
       footer a { color: inherit; }
       .skeleton { color: var(--muted); padding: 40px 0; text-align: center; }
@@ -230,22 +269,65 @@
       const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
       const fmt = (n) => Number(n || 0).toLocaleString('en-US');
       const pct = (n, of) => (of ? `${Math.round((100 * n) / of)}%` : '–');
+      const plural = (n, word) => `${fmt(n)} ${word}${n === 1 ? '' : 's'}`;
 
       // ── data helpers ──
       let D = null;
-      let E = new Map(); // event path → { title, count }
+      let E = new Map(); // event path → { id, title, count }
+      let pageIds = []; // GoatCounter ids of the page paths (not events)
       const ev = (p) => E.get(p)?.count || 0;
       const group = (prefix) => [...E].filter(([p]) => p.startsWith(prefix)).map(([path, e]) => ({ path, ...e }));
       const titleOf = (p, fallback) => E.get(p)?.title || fallback;
+      const ids = (...paths) => paths.map((p) => E.get(p)?.id).filter(Boolean);
       const strip = (t, ...prefixes) => {
         for (const re of prefixes) t = t.replace(re, '');
         return t;
       };
 
+      // ── days and hours ──
+      const asDate = (d) => new Date(`${d}T12:00:00`);
+      const short = (d) => asDate(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      const long = (d) => asDate(d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+      const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+      const h12 = (i) => `${i % 12 || 12} ${i < 12 || i === 24 ? 'am' : 'pm'}`;
+      const hourAxis = (i) => `${i % 12 || 12}${i < 12 ? 'a' : 'p'}`;
+      function zoneName(tz) {
+        try {
+          return new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'short' }).formatToParts(new Date()).find((p) => p.type === 'timeZoneName')?.value || tz;
+        } catch {
+          return tz;
+        }
+      }
+      // GoatCounter keeps countries, screens, browsers and systems per UTC
+      // day, so for one day those lists cover a UTC day, not the site's:
+      // a heading over them says which hours, when the two differ
+      function utcHead(d, tz) {
+        let range = '';
+        try {
+          const at = (t, o) => new Intl.DateTimeFormat('en-US', { timeZone: tz, ...o }).format(t);
+          const start = Date.parse(`${d}T00:00:00Z`);
+          if (at(start, { hour: 'numeric', hourCycle: 'h23' }) !== '0') {
+            const when = (t) => at(t, { month: 'short', day: 'numeric', hour: 'numeric' });
+            range = `${when(start)} – ${when(start + 864e5)} ${zoneName(tz)}`;
+          }
+        } catch {}
+        if (!range) return '';
+        return `<div class="mini wide"><h4>Countries and devices: ${esc(range)}</h4><p class="note" style="margin-top:0">GoatCounter keeps these by UTC day, so they cover these hours rather than the day above. Visitors, hours, referrers and what they did are exact.</p></div>`;
+      }
+
       // ── pieces ──
+      // a row that opens: data-ids (GoatCounter path ids), optionally a country,
+      // and the context: '' for the chosen range or a day (YYYY-MM-DD)
+      const opens = (r, ctx = '') =>
+        r.ids?.length
+          ? ` data-ids="${r.ids.join(',')}"${r.country ? ` data-country="${esc(r.country)}"` : ''} data-label="${esc(r.label || r.name)}" data-ctx="${esc(ctx)}" role="button" aria-expanded="false"`
+          : '';
+      const chev = '<span class="chev" aria-hidden="true">›</span>';
+
       // bars(rows, { of }): one row per item, the bar against the biggest,
-      // the share against `of` (usually visitors) when given
-      function bars(rows, { of = 0, empty = 'Nothing yet in this range.', unit = 'visitors', zeros = false } = {}) {
+      // the share against `of` (usually visitors) when given. A row with `ids`
+      // opens to show who those visitors were.
+      function bars(rows, { of = 0, empty = 'Nothing yet in this range.', unit = 'visitors', zeros = false, ctx = '' } = {}) {
         if (!zeros) rows = rows.filter((r) => r.count > 0);
         if (!rows.some((r) => r.count > 0)) rows = [];
         if (!rows.length) return `<p class="empty">${esc(empty)}</p>`;
@@ -253,35 +335,55 @@
         return `<ul class="bars">${rows
           .map((r) => {
             const share = of ? pct(r.count, of) : '';
-            const tip = `${r.name}\n${fmt(r.count)} ${r.count === 1 ? unit.replace(/s$/, '') : unit}${of ? ` · ${share} of visitors` : ''}`;
-            return `<li class="bar" tabindex="0" data-tip="${esc(tip)}">
-              <span class="name">${esc(r.name)}</span>
+            const x = r.count > 0 ? opens(r, ctx) : '';
+            const tip = `${r.name}\n${fmt(r.count)} ${r.count === 1 ? unit.replace(/s$/, '') : unit}${of ? ` · ${share} of visitors` : ''}${x ? '\nClick for details' : ''}`;
+            return `<li class="bar${x ? ' x' : ''}" tabindex="0" data-tip="${esc(tip)}"${x}>
+              <span class="name">${x ? chev : ''}${esc(r.name)}</span>
               <span class="num">${fmt(r.count)}${of ? `<small>${share}</small>` : ''}</span>
               <span class="track">${r.count ? `<span class="fill" style="width:${((100 * r.count) / max).toFixed(1)}%"></span>` : ''}</span>
             </li>`;
           })
           .join('')}</ul>`;
       }
-      const tile = (k, v, s = '') => `<div class="tile"><div class="k">${esc(k)}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
+      const tile = (k, v, s = '', open = null) =>
+        `<div class="tile${open?.ids?.length ? ' x' : ''}"${open?.ids?.length ? ` tabindex="0"${opens(open)}` : ''}><div class="k">${open?.ids?.length ? chev : ''}${esc(k)}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
       const card = (title, why, body, wide = false) =>
         `<section class="card${wide ? ' wide' : ''}"><h2>${esc(title)}</h2>${why ? `<p class="why">${why}</p>` : '<div style="height:12px"></div>'}${body}</section>`;
-      const table = (head, rows) =>
+      const mini = (title, body, wide = false) => `<div class="mini${wide ? ' wide' : ''}"><h4>${esc(title)}</h4>${body}</div>`;
+      // table(head, rows, { attrs }): attrs(i) adds attributes to row i
+      const table = (head, rows, { attrs = () => '' } = {}) =>
         `<div class="scroll-x"><table class="tbl"><thead><tr>${head.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows
-          .map((r) => `<tr>${r.map((c, i) => (i === 0 ? `<td title="${esc(c)}">${esc(c)}</td>` : `<td class="${c === 0 || c === '0' || c === '–' ? 'zero' : ''}">${typeof c === 'number' ? fmt(c) : esc(c)}</td>`)).join('')}</tr>`)
+          .map((r, ri) => {
+            const a = attrs(ri);
+            return `<tr${a ? ` class="x" tabindex="0"${a}` : ''}>${r
+              .map((c, i) => (i === 0 ? `<td title="${esc(c)}">${a ? chev : ''}${esc(c)}</td>` : `<td class="${c === 0 || c === '0' || c === '–' ? 'zero' : ''}">${typeof c === 'number' ? fmt(c) : esc(c)}</td>`))
+              .join('')}</tr>`;
+          })
           .join('')}</tbody></table></div>`;
 
-      // visitors per day, as columns
-      // the card holds an empty chart; drawDaily() fills it at its real width
-      function daily(rows) {
-        if (!rows.length) return '<p class="empty">No visits yet in this range.</p>';
-        return `<div class="chart" id="daily"></div>
-          <details><summary>Show as a table</summary>${table(['Day', 'Visitors'], rows.map((r) => [long(r.day), r.n]))}</details>`;
+      // ── column charts ──
+      // chart(spec) leaves a placeholder; mount() draws it at its real width.
+      // spec: { rows: [{ n, axis, tip, day? }], H, label, pick?, selected? }
+      const specs = new Map(); // placeholder key → spec
+      const charts = new Map(); // drawn element → spec, redrawn on resize
+      let chartN = 0;
+      function chart(spec) {
+        const k = String(++chartN);
+        specs.set(k, spec);
+        return `<div class="chart" data-chart="${k}" style="min-height:${spec.H || 220}px"></div>`;
       }
-      function drawDaily() {
-        const box = document.getElementById('daily');
-        if (!box) return;
-        const rows = D.daily;
-        const W = Math.max(280, box.clientWidth), H = 220, L = 34, B = 24, T = 8;
+      function mount(root) {
+        for (const el of root.querySelectorAll('[data-chart]')) {
+          const spec = specs.get(el.dataset.chart);
+          if (!spec) continue;
+          specs.delete(el.dataset.chart);
+          charts.set(el, spec);
+          draw(el, spec);
+        }
+      }
+      function draw(el, spec) {
+        const rows = spec.rows;
+        const W = Math.max(240, el.clientWidth), H = spec.H || 220, L = 34, B = 24, T = 8;
         const max = Math.max(1, ...rows.map((r) => r.n));
         const step = niceStep(max);
         const top = Math.ceil(max / step) * step;
@@ -291,116 +393,332 @@
         const lines = [];
         for (let v = 0; v <= top; v += step)
           lines.push(`<line class="gridline" x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${fmt(v)}</text>`);
-        const every = Math.ceil(rows.length / Math.max(3, Math.floor(W / 90)));
+        const every = Math.ceil(rows.length / Math.max(3, Math.floor(W / (spec.axisW || 90))));
         const cols = rows
           .map((r, i) => {
             const x = L + i * slot + (slot - bw) / 2;
             const h = Math.max(0, y(0) - y(r.n));
-            const label = i % every === 0 ? `<text class="axis" x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${esc(short(r.day))}</text>` : '';
+            const label = i % every === 0 ? `<text class="axis" x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${esc(r.axis)}</text>` : '';
             // the column: 4px round top, square on the baseline
             const r4 = Math.min(4, bw / 2, h);
             const d = h > 0 ? `M${x},${y(0)}V${y(r.n) + r4}Q${x},${y(r.n)} ${x + r4},${y(r.n)}H${x + bw - r4}Q${x + bw},${y(r.n)} ${x + bw},${y(r.n) + r4}V${y(0)}Z` : '';
-            const tip = `${long(r.day)}\n${fmt(r.n)} visitor${r.n === 1 ? '' : 's'}`;
-            return `<rect class="hit" x="${L + i * slot}" y="${T}" width="${slot}" height="${H - T - B}" data-tip="${esc(tip)}"/>${d ? `<path class="col" d="${d}"/>` : ''}${label}`;
+            const pick = spec.pick && r.day ? ` data-day="${r.day}" tabindex="0" role="button" aria-label="${esc(r.tip.replace(/\n/g, ': '))}"` : '';
+            return `<rect class="hit${pick ? ' pick' : ''}" x="${L + i * slot}" y="${T}" width="${slot}" height="${H - T - B}" data-tip="${esc(r.tip)}"${pick}/>${d ? `<path class="col${r.day && r.day === spec.selected ? ' sel' : ''}" d="${d}"/>` : ''}${label}`;
           })
           .join('');
-        box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Visitors per day">${lines.join('')}${cols}</svg>`;
+        el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(spec.label || '')}">${lines.join('')}${cols}</svg>`;
       }
       let resizeTimer = 0;
       window.addEventListener('resize', () => {
         clearTimeout(resizeTimer);
-        resizeTimer = setTimeout(() => D && drawDaily(), 120);
+        resizeTimer = setTimeout(() => {
+          for (const [el, spec] of charts) el.isConnected ? draw(el, spec) : charts.delete(el);
+        }, 120);
       });
       function niceStep(max) {
         const raw = max / 4;
         const p = 10 ** Math.floor(Math.log10(raw || 1));
         return Math.max(1, [1, 2, 5, 10].map((m) => m * p).find((s) => s >= raw));
       }
-      const asDate = (d) => new Date(`${d}T12:00:00`);
-      const short = (d) => asDate(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-      const long = (d) => asDate(d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+      const dayCols = (rows, pick = false) => rows.map((r) => ({ n: r.n, axis: short(r.day), day: r.day, tip: `${long(r.day)}\n${plural(r.n, 'visitor')}${pick ? '\nClick for details' : ''}` }));
+      const hourCols = (hours) => hours.map((n, i) => ({ n, axis: hourAxis(i), tip: `${h12(i)} – ${h12(i + 1)}\n${plural(n, 'visitor')}` }));
 
       const ICON_OK = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="var(--good)"/><path d="M6 10.5l2.6 2.5L14 7.5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
       const ICON_BAD = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="var(--critical)"/><path d="M10 5.5v5.5M10 14v.5" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>';
+      const sizeName = { phone: 'Phone', tablet: 'Tablet', desktop: 'Desktop', desktophd: 'Large desktop', unknown: 'Unknown' };
+      const sizes = (rows) => rows.map((s) => ({ name: sizeName[s.name] || s.name, count: s.count }));
+      // countries open to their states or regions, for the same paths
+      const countries = (rows, scope) => rows.map((l) => ({ name: l.name, count: l.count, ...(/^[A-Z]{2}$/.test(l.id) && scope.length && { ids: scope, country: l.id, label: l.name }) }));
+
+      // ── details, fetched when something opens ──
+      let staleBefore = 0; // after Refresh, the next fetch of each detail skips the cache
+      const freshDone = new Set();
+      async function getJSON(url) {
+        const r = await fetch(url, { credentials: 'same-origin' });
+        if (r.status === 401) {
+          location.reload(); // signed out: the login page
+          throw new Error('Signed out');
+        }
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.message || 'Couldn’t reach GoatCounter');
+        return data;
+      }
+      function detail(params) {
+        const q = new URLSearchParams(params);
+        const key = q.toString();
+        if (staleBefore && !freshDone.has(key)) {
+          freshDone.add(key);
+          q.set('fresh', '1');
+        }
+        return getJSON(`/stats/detail?${q}`);
+      }
+      const when = (ctx) => (ctx ? { day: ctx } : { days });
+      const scopeText = (ctx) => (ctx ? `on ${long(ctx)}` : `in the last ${D.days} days`);
+
+      // one path or several, over the range or on a day
+      function pathView(r, idList, ctx) {
+        const V = r.visitors;
+        const multi = r.paths.length > 1;
+        const parts = [
+          `<p class="dz-head"><b>${fmt(V)}</b> ${multi ? 'visitors, counted once per event' : V === 1 ? 'visitor' : 'visitors'} ${esc(scopeText(ctx))}${multi ? ' (someone who did more than one counts in each)' : ''}.</p>`,
+        ];
+        if (ctx && r.hourly?.some((n) => n)) parts.push(chart({ rows: hourCols(r.hourly), H: 130, axisW: 46, label: 'Visitors by hour' }));
+        if (!ctx && r.daily?.some((x) => x.n)) parts.push(chart({ rows: dayCols(r.daily), H: 130, label: 'Visitors per day' }));
+        const of = V;
+        const empty = 'None recorded.';
+        parts.push(
+          `<div class="dz-grid">${[
+            multi ? mini('Each', bars(r.paths.map((p) => ({ name: p.title, count: p.count })), { of, empty })) : '',
+            mini('Referrers', bars(r.toprefs, { of, empty })),
+            ctx ? utcHead(ctx, r.tz) : '',
+            mini('Countries', bars(countries(r.locations, idList), { of, empty, ctx })),
+            mini('Screens', bars(sizes(r.sizes), { of, empty })),
+            mini('Browsers', bars(r.browsers, { of, empty })),
+            mini('Systems', bars(r.systems, { of, empty })),
+          ].join('')}</div>`,
+        );
+        return parts.join('');
+      }
+
+      function regionsView(r, label) {
+        const named = r.regions.filter((x) => x.name);
+        if (!named.length) return `<p class="empty">GoatCounter has no states or regions for ${esc(label)}.</p>`;
+        return bars(
+          r.regions.map((x) => ({ name: x.name || 'Region unknown', count: x.count })),
+          { empty: 'None recorded.' },
+        );
+      }
+
+      let reqN = 0;
+      async function fill(body, el) {
+        const token = String(++reqN);
+        body.dataset.req = token;
+        body.innerHTML = '<p class="empty">Loading…</p>';
+        const { ids: list, country, label, ctx } = el.dataset;
+        try {
+          const r = await detail({ ids: list, ...(country && { country }), ...when(ctx) });
+          if (body.dataset.req !== token || !body.isConnected) return;
+          body.innerHTML = country ? regionsView(r, label) : pathView(r, list.split(','), ctx);
+          mount(body);
+        } catch (err) {
+          if (body.dataset.req === token) body.innerHTML = `<p class="empty bad">Couldn’t load this: ${esc(err.message)}</p>`;
+        }
+      }
+
+      function toggle(el) {
+        const open = el.getAttribute('aria-expanded') === 'true';
+        if (el.classList.contains('tile')) {
+          const box = $('#tile-drawer');
+          document.querySelectorAll('.tile[aria-expanded="true"]').forEach((t) => t.setAttribute('aria-expanded', 'false'));
+          if (open) {
+            box.hidden = true;
+            box.innerHTML = '';
+            return;
+          }
+          el.setAttribute('aria-expanded', 'true');
+          box.hidden = false;
+          box.innerHTML = `<h2>${esc(el.dataset.label)}</h2><div class="drawer-in"></div>`;
+          return fill(box.querySelector('.drawer-in'), el);
+        }
+        const next = el.nextElementSibling;
+        if (open) {
+          if (next?.classList.contains('drawer')) next.remove();
+          el.setAttribute('aria-expanded', 'false');
+          return;
+        }
+        el.setAttribute('aria-expanded', 'true');
+        let drawer, body;
+        if (el.tagName === 'TR') {
+          drawer = document.createElement('tr');
+          const td = document.createElement('td');
+          td.colSpan = el.children.length;
+          body = document.createElement('div');
+          body.className = 'drawer-in';
+          td.append(body);
+          drawer.append(td);
+        } else {
+          drawer = body = document.createElement(el.tagName === 'LI' ? 'li' : 'div');
+        }
+        drawer.classList.add('drawer');
+        el.after(drawer);
+        return fill(body, el);
+      }
+
+      // ── one day ──
+      let openDay = ''; // the day whose details are showing
+      let dailySpec = null;
+      function markDay(d) {
+        openDay = d;
+        if (!dailySpec) return;
+        dailySpec.selected = d;
+        for (const [el, spec] of charts) if (spec === dailySpec && el.isConnected) draw(el, spec);
+      }
+      function closeDay() {
+        const panel = $('#day-panel');
+        if (panel) {
+          panel.hidden = true;
+          panel.innerHTML = '';
+        }
+        markDay('');
+      }
+      async function showDay(d) {
+        const panel = $('#day-panel');
+        if (!panel) return;
+        if (d === openDay && !panel.hidden) return closeDay();
+        markDay(d);
+        panel.hidden = false;
+        const token = String(++reqN);
+        panel.dataset.req = token;
+        panel.innerHTML = dayHead(d) + '<p class="empty">Loading…</p>';
+        try {
+          const r = await detail({ day: d });
+          if (panel.dataset.req !== token) return;
+          panel.innerHTML = dayHead(d, r.visitors) + dayView(r);
+          mount(panel);
+        } catch (err) {
+          if (panel.dataset.req === token) panel.innerHTML = dayHead(d) + `<p class="empty bad">Couldn’t load this day: ${esc(err.message)}</p>`;
+        }
+        if (panel.getBoundingClientRect().top > window.innerHeight - 80) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      function dayHead(d, visitors) {
+        return `<div class="day-head">
+          <button type="button" class="btn sm" data-act="day-prev" aria-label="Previous day"${d <= D.start ? ' disabled' : ''}>‹</button>
+          <h3>${esc(long(d))}</h3>
+          <button type="button" class="btn sm" data-act="day-next" aria-label="Next day"${d >= D.end ? ' disabled' : ''}>›</button>
+          ${visitors === undefined ? '' : `<span class="count">${plural(visitors, 'visitor')}</span>`}
+          <span class="spacer"></span>
+          <button type="button" class="btn sm" data-act="day-close">Close</button>
+        </div>`;
+      }
+      function dayView(r) {
+        const V = r.visitors;
+        if (!V && !r.events.length) return '<p class="empty">Nobody visited this day.</p>';
+        const scope = r.pages.map((p) => p.id);
+        const empty = 'None recorded.';
+        const events = r.events
+          .slice()
+          .sort((a, b) => b.count - a.count)
+          .map((e) => ({ name: e.title || e.path, count: e.count, ids: [e.id] }));
+        return [
+          V ? chart({ rows: hourCols(r.hourly), H: 150, axisW: 46, label: 'Visitors by hour' }) : '',
+          V ? `<p class="note">Hours are ${esc(zoneName(r.tz))}, the time zone set in GoatCounter.</p>` : '',
+          `<div class="dz-grid">`,
+          mini('Referrers', bars(r.toprefs, { of: V, empty })),
+          utcHead(r.day, r.tz),
+          mini('Countries', bars(countries(r.locations, scope), { of: V, empty, ctx: r.day })),
+          mini('Screens', bars(sizes(r.sizes), { of: V, empty })),
+          mini('Browsers', bars(r.browsers, { of: V, empty })),
+          mini('Systems', bars(r.systems, { of: V, empty })),
+          mini('What they did', bars(events, { of: V, empty: 'No events this day.', ctx: r.day }), true),
+          `</div>`,
+        ].join('');
+      }
 
       // ── the page ──
       function render() {
-        E = new Map(D.events.map((e) => [e.path, { title: e.title, count: e.count }]));
+        E = new Map(D.events.map((e) => [e.path, { id: e.id, title: e.title, count: e.count }]));
+        pageIds = D.pages.map((p) => p.id);
+        openDay = '';
         const V = D.visitors;
         const lid = ev('lid/open');
         const left = ['0', '1', '2-3', '4-plus'].reduce((n, b) => n + ev(`visit/apps/${b}`), 0);
         const explored = left - ev('visit/apps/0');
         const pdf = ev('resume/open') + ev('resume/save');
-        const reached = group('contact/').filter((e) => e.path !== 'contact/copy-email').reduce((n, e) => n + e.count, 0) + ev('contact/copy-email');
+        const contactAll = group('contact/');
+        const reached = contactAll.reduce((n, e) => n + e.count, 0);
 
         const parts = [];
         parts.push(`<div class="tiles">
-          ${tile('Visitors', fmt(V), `in the last ${D.days} days`)}
-          ${tile('Opened the lid', pct(lid, V), `${fmt(lid)} visitors`)}
-          ${tile('Stayed a minute+', pct(ev('engaged/1m'), V), `${fmt(ev('engaged/1m'))} visitors`)}
-          ${tile('Got the résumé PDF', fmt(pdf), `${fmt(ev('resume/open'))} opened · ${fmt(ev('resume/save'))} saved`)}
-          ${tile('Reached out', fmt(reached), 'contact links and copied email')}
-        </div>`);
+          ${tile('Visitors', fmt(V), `in the last ${D.days} days`, { ids: pageIds, label: 'All visitors' })}
+          ${tile('Opened the lid', pct(lid, V), `${fmt(lid)} visitors`, { ids: ids('lid/open'), label: 'Opened the lid' })}
+          ${tile('Stayed a minute+', pct(ev('engaged/1m'), V), `${fmt(ev('engaged/1m'))} visitors`, { ids: ids('engaged/1m'), label: 'Stayed a minute or more' })}
+          ${tile('Got the résumé PDF', fmt(pdf), `${fmt(ev('resume/open'))} opened · ${fmt(ev('resume/save'))} saved`, { ids: ids('resume/open', 'resume/save'), label: 'Got the résumé PDF' })}
+          ${tile('Reached out', fmt(reached), 'contact links and copied email', { ids: contactAll.map((e) => e.id), label: 'Reached out' })}
+        </div>
+        <section class="card tile-drawer" id="tile-drawer" hidden></section>`);
 
         parts.push(`<div class="grid">`);
-        parts.push(card('Visitors per day', 'Unique visitors to the site each day.', daily(D.daily), true));
+        dailySpec = D.daily.length ? { rows: dayCols(D.daily, true), H: 220, label: 'Visitors per day', pick: true, selected: '' } : null;
+        parts.push(
+          card(
+            'Visitors per day',
+            'Unique visitors to the site each day. Click a day to see its hours, countries, referrers and what people did.',
+            dailySpec
+              ? `${chart(dailySpec)}<div class="day-panel" id="day-panel" hidden></div>
+                <details><summary>Show as a table</summary>${table(['Day', 'Visitors'], D.daily.map((r) => [long(r.day), r.n]), { attrs: (i) => ` data-day="${D.daily[i].day}" role="button"` })}</details>`
+              : '<p class="empty">No visits yet in this range.</p>',
+            true,
+          ),
+        );
 
         // ── how far people get ──
         const funnel = [
-          { name: 'Visited', count: V },
-          { name: 'Opened the lid', count: lid },
-          { name: 'Stayed 30 seconds', count: ev('engaged/30s') },
-          { name: 'Stayed 1 minute', count: ev('engaged/1m') },
-          { name: 'Stayed 3 minutes', count: ev('engaged/3m') },
-          { name: 'Stayed 10 minutes', count: ev('engaged/10m') },
+          { name: 'Visited', count: V, ids: pageIds, label: 'All visitors' },
+          { name: 'Opened the lid', count: lid, ids: ids('lid/open') },
+          { name: 'Stayed 30 seconds', count: ev('engaged/30s'), ids: ids('engaged/30s') },
+          { name: 'Stayed 1 minute', count: ev('engaged/1m'), ids: ids('engaged/1m') },
+          { name: 'Stayed 3 minutes', count: ev('engaged/3m'), ids: ids('engaged/3m') },
+          { name: 'Stayed 10 minutes', count: ev('engaged/10m'), ids: ids('engaged/10m') },
         ];
-        parts.push(card('How far people get', 'Time counts only while the tab is in view. Percentages are of all visitors.', bars(funnel, { of: V, empty: 'No visits yet.', zeros: true })));
-        const per = [
-          { name: 'No apps', count: ev('visit/apps/0') },
-          { name: '1 app', count: ev('visit/apps/1') },
-          { name: '2–3 apps', count: ev('visit/apps/2-3') },
-          { name: '4 or more apps', count: ev('visit/apps/4-plus') },
-        ];
+        parts.push(card('How far people get', 'Time counts only while the tab is in view. Percentages are of all visitors. Click a row for who they were.', bars(funnel, { of: V, empty: 'No visits yet.', zeros: true })));
+        const per = ['0', '1', '2-3', '4-plus'].map((b, i) => ({ name: ['No apps', '1 app', '2–3 apps', '4 or more apps'][i], count: ev(`visit/apps/${b}`), ids: ids(`visit/apps/${b}`) }));
         parts.push(card('Apps opened per visit', left ? `${pct(explored, left)} of visits opened at least one app. Counted as visitors leave.` : 'Counted as visitors leave.', bars(per, { of: 0, unit: 'visits', empty: 'No finished visits recorded yet.' })));
         parts.push(`</div>`);
 
         // ── what they look at ──
         parts.push(`<h3 class="part">What they look at</h3><div class="grid">`);
-        const apps = group('app/').map((e) => ({ name: strip(e.title, /^Opened /), count: e.count })).sort((a, b) => b.count - a.count);
+        const apps = group('app/').map((e) => ({ name: strip(e.title, /^Opened /), count: e.count, ids: [e.id] })).sort((a, b) => b.count - a.count);
         parts.push(card('Apps', 'Visitors who opened each app.', bars(apps, { of: V })));
 
         const chapters = group('resume/chapter/')
           .filter((e) => !e.path.endsWith('/end'))
-          .map((e) => ({ n: parseInt(e.path.split('/')[2], 10), name: strip(e.title, /^Résumé: read /), path: e.path, count: e.count }))
+          .map((e) => ({ n: parseInt(e.path.split('/')[2], 10), name: strip(e.title, /^Résumé: read /), path: e.path, id: e.id, count: e.count }))
           .sort((a, b) => a.n - b.n);
         parts.push(
           card(
             'Résumé chapters',
             'Who opened each chapter, and who scrolled to its end.',
-            chapters.length ? table(['Chapter', 'Opened', 'Read to end', 'Finished'], chapters.map((c) => [c.name, c.count, ev(`${c.path}/end`), pct(ev(`${c.path}/end`), c.count)])) : '<p class="empty">No chapters read yet in this range.</p>',
+            chapters.length
+              ? table(
+                  ['Chapter', 'Opened', 'Read to end', 'Finished'],
+                  chapters.map((c) => [c.name, c.count, ev(`${c.path}/end`), pct(ev(`${c.path}/end`), c.count)]),
+                  { attrs: (i) => opens({ ids: [chapters[i].id], name: `Résumé: ${chapters[i].name}` }) },
+                )
+              : '<p class="empty">No chapters read yet in this range.</p>',
           ),
         );
 
-        const ids = [...new Set(group('project/').map((e) => e.path.split('/')[1]))];
-        const projects = ids
+        const projectIds = [...new Set(group('project/').map((e) => e.path.split('/')[1]))];
+        const projects = projectIds
           .map((id) => {
-            const name = strip(titleOf(`project/${id}`, '') , /^Viewed /) || strip(group(`project/${id}/`)[0]?.title || id, /:.*$/);
+            const name = strip(titleOf(`project/${id}`, ''), /^Viewed /) || strip(group(`project/${id}/`)[0]?.title || id, /:.*$/);
             const links = group(`project/${id}/link/`).reduce((n, e) => n + e.count, 0);
-            return [name, ev(`project/${id}`), ev(`project/${id}/details`), ev(`project/${id}/details/end`), ev(`project/${id}/stack`), links + ev(`project/${id}/copy-link`)];
+            const open = ids(`project/${id}`);
+            return {
+              row: [name, ev(`project/${id}`), ev(`project/${id}/details`), ev(`project/${id}/details/end`), ev(`project/${id}/stack`), links + ev(`project/${id}/copy-link`)],
+              ids: open.length ? open : group(`project/${id}/`).map((e) => e.id),
+              name,
+            };
           })
-          .sort((a, b) => b[1] - a[1]);
+          .sort((a, b) => b.row[1] - a.row[1]);
         parts.push(
           card(
             'Projects',
             '<b>Viewed</b> the project page, opened <b>Details</b>, read the write-up to the <b>End</b>, opened the <b>Stack</b>, and followed or copied a <b>Link</b>.',
-            projects.length ? table(['Project', 'Viewed', 'Details', 'End', 'Stack', 'Link'], projects) : '<p class="empty">No project pages viewed yet in this range.</p>',
+            projects.length
+              ? table(
+                  ['Project', 'Viewed', 'Details', 'End', 'Stack', 'Link'],
+                  projects.map((p) => p.row),
+                  { attrs: (i) => opens(projects[i]) },
+                )
+              : '<p class="empty">No project pages viewed yet in this range.</p>',
           ),
         );
 
-        const contact = group('contact/')
-          .map((e) => ({ name: e.path === 'contact/copy-email' ? 'Copied the email address' : strip(e.title, /^Opened /), count: e.count }))
+        const contact = contactAll
+          .map((e) => ({ name: e.path === 'contact/copy-email' ? 'Copied the email address' : strip(e.title, /^Opened /), count: e.count, ids: [e.id] }))
           .sort((a, b) => b.count - a.count);
-        parts.push(card('Contact', 'Links followed from Contact &amp; Socials.', bars(contact, { of: V, empty: 'Nobody has reached out through the site yet in this range.' })));
+        parts.push(card('Contact', 'Links followed from Contact &amp; Socials. Click one for where those people were.', bars(contact, { of: V, empty: 'Nobody has reached out through the site yet in this range.' })));
         parts.push(`</div>`);
 
         // ── who they are ──
@@ -414,9 +732,8 @@
               `<p class="hint">Add <code>?ref=linkedin</code>, <code>?ref=resume</code> or <code>?ref=github</code> to links you share and they’ll show up here.</p>`,
           ),
         );
-        parts.push(card('Countries', '', bars(D.locations, { of: V })));
-        const sizeName = { phone: 'Phone', tablet: 'Tablet', desktop: 'Desktop', desktophd: 'Large desktop', unknown: 'Unknown' };
-        parts.push(card('Screens', '', bars(D.sizes.map((s) => ({ name: sizeName[s.name] || s.name, count: s.count })), { of: V })));
+        parts.push(card('Countries', 'Click a country for its states or regions, where GoatCounter has them.', bars(countries(D.locations, pageIds), { of: V })));
+        parts.push(card('Screens', '', bars(sizes(D.sizes), { of: V })));
         parts.push(card('Browsers', '', bars(D.browsers, { of: V })));
         parts.push(card('Systems', '', bars(D.systems, { of: V })));
         const input = [
@@ -425,22 +742,23 @@
           ['input/pen', 'Pen'],
           ['input/keyboard', 'Keyboard'],
           ['input/zoom', 'Zoomed in or out'],
-        ].map(([p, name]) => ({ name, count: ev(p) }));
+        ].map(([p, name]) => ({ name, count: ev(p), ids: ids(p) }));
         parts.push(card('How they use the console', 'A visitor can use more than one.', bars(input, { of: V })));
         parts.push(`</div>`);
 
         // ── settings and games ──
         parts.push(`<h3 class="part">Settings and games</h3><div class="grid">`);
-        const shells = group('settings/shell/').map((e) => ({ name: strip(e.title, /^Shell colour: /), count: e.count })).sort((a, b) => b.count - a.count);
+        const shells = group('settings/shell/').map((e) => ({ name: strip(e.title, /^Shell colour: /), count: e.count, ids: [e.id] })).sort((a, b) => b.count - a.count);
         const other = [
-          ...group('settings/lcd/').map((e) => ({ name: e.title, count: e.count })),
-          ...group('settings/3d-depth/').map((e) => ({ name: e.title, count: e.count })),
-          { name: 'Turned off from Settings', count: ev('settings/power-off') },
+          ...group('settings/lcd/').map((e) => ({ name: e.title, count: e.count, ids: [e.id] })),
+          ...group('settings/3d-depth/').map((e) => ({ name: e.title, count: e.count, ids: [e.id] })),
+          { name: 'Turned off from Settings', count: ev('settings/power-off'), ids: ids('settings/power-off') },
         ];
         parts.push(card('Shell colours picked', '', bars(shells, { of: V, empty: 'Nobody has changed the shell colour yet.' })));
         parts.push(card('Other settings', '', bars(other, { of: V, empty: 'No settings changed yet.' })));
         const SYS = { gba: 'GBA', nds: 'DS', n3ds: '3DS' };
-        const games = ['gba', 'nds', 'n3ds'].map((s) => [
+        const players = ['gba', 'nds', 'n3ds'];
+        const games = players.map((s) => [
           SYS[s],
           ev(`app/${s}`),
           ev(`play/${s}/added`),
@@ -448,7 +766,13 @@
           ev(`play/${s}/save-state`) + ev(`play/${s}/load-state`),
           group(`play/${s}/`).filter((e) => /failed|rejected/.test(e.path)).reduce((n, e) => n + e.count, 0),
         ]);
-        parts.push(card('Game players', '<b>Opened</b> the player, <b>added</b> a game, <b>started</b> one, used <b>save states</b>, and hit a <b>problem</b>.', table(['Player', 'Opened', 'Added', 'Started', 'States', 'Problems'], games)));
+        parts.push(
+          card(
+            'Game players',
+            '<b>Opened</b> the player, <b>added</b> a game, <b>started</b> one, used <b>save states</b>, and hit a <b>problem</b>.',
+            table(['Player', 'Opened', 'Added', 'Started', 'States', 'Problems'], games, { attrs: (i) => opens({ ids: ids(`app/${players[i]}`), name: `${SYS[players[i]]} player` }) }),
+          ),
+        );
         parts.push(`</div>`);
 
         // ── problems ──
@@ -457,9 +781,9 @@
         parts.push(
           card(
             'Errors',
-            'Uncaught errors, browsers that couldn’t run the 3D view, and game players that failed.',
+            'Uncaught errors, browsers that couldn’t run the 3D view, and game players that failed. Click one for the browsers and systems it happened on.',
             errs.length
-              ? errs.map((e) => `<div class="bad-row">${ICON_BAD}<span class="msg">${esc(e.title)}</span><span class="num">${fmt(e.count)}</span></div>`).join('')
+              ? errs.map((e) => `<div class="bad-row x" tabindex="0"${opens({ ids: [e.id], name: e.title })}>${ICON_BAD}<span class="msg">${chev}${esc(e.title)}</span><span class="num">${fmt(e.count)}</span></div>`).join('')
               : `<p class="ok">${ICON_OK} No problems recorded in this range.</p>`,
             true,
           ),
@@ -470,14 +794,38 @@
           ['2-4s', '2–4 seconds'],
           ['4-8s', '4–8 seconds'],
           ['8s-plus', '8 seconds or more'],
-        ].map(([k, name]) => ({ name, count: ev(`perf/first-frame/${k}`) }));
+        ].map(([k, name]) => ({ name, count: ev(`perf/first-frame/${k}`), ids: ids(`perf/first-frame/${k}`), label: `Console appeared in ${name.toLowerCase()}` }));
         parts.push(card('How fast the console appears', 'From opening the page to the first frame of the 3D console.', bars(speed, { of: 0, empty: 'No loads timed yet.' })));
         parts.push(`</div>`);
 
         $('#out').innerHTML = parts.join('');
-        drawDaily();
+        mount($('#out'));
         $('#gc-link').innerHTML = `Everything here is also on the <a href="https://${esc(D.site)}.goatcounter.com" target="_blank" rel="noopener">GoatCounter dashboard</a>.`;
       }
+
+      // ── opening things: click, or Enter / Space on a focused row ──
+      document.addEventListener('click', (e) => {
+        const act = e.target.closest('[data-act]');
+        if (act) {
+          if (act.disabled) return;
+          if (act.dataset.act === 'day-close') return closeDay();
+          if (act.dataset.act === 'day-prev') return showDay(addDays(openDay, -1));
+          if (act.dataset.act === 'day-next') return showDay(addDays(openDay, 1));
+          return;
+        }
+        if (e.target.closest('a, summary, form')) return;
+        const x = e.target.closest('[data-ids]');
+        if (x) return toggle(x);
+        const d = e.target.closest('[data-day]');
+        if (d) return showDay(d.dataset.day);
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        const el = e.target.closest?.('[data-ids], [data-day]');
+        if (!el || el !== e.target) return;
+        e.preventDefault();
+        el.dataset.ids ? toggle(el) : showDay(el.dataset.day);
+      });
 
       // ── loading ──
       let days = 30;
@@ -493,11 +841,7 @@
         status.className = 'status';
         status.textContent = 'Loading…';
         try {
-          const r = await fetch(`/stats/data?days=${days}${fresh ? '&fresh' : ''}`, { credentials: 'same-origin' });
-          if (r.status === 401) return location.reload(); // signed out: the login page
-          const data = await r.json();
-          if (!r.ok) throw new Error(data.message || 'Couldn’t reach GoatCounter');
-          D = data;
+          D = await getJSON(`/stats/data?days=${days}${fresh ? '&fresh' : ''}`);
           updated = new Date(D.updated);
           render();
           tick();
@@ -523,7 +867,11 @@
         } catch {}
         load();
       });
-      $('#refresh').addEventListener('click', () => load(true));
+      $('#refresh').addEventListener('click', () => {
+        staleBefore = Date.now();
+        freshDone.clear();
+        load(true);
+      });
 
       // ── tooltip: any [data-tip], on hover or keyboard focus ──
       const tip = $('#tip');

@@ -526,10 +526,11 @@ function pathIndex(path, title, event) {
 }
 
 function addHits(rows) {
-  // the header's first cell carries the format version: "2,Path"
-  const head = (rows[0] || []).map((h) => h.trim().toLowerCase());
+  // the header's first cell carries the format version: "2Path" (the docs
+  // say "2,Path"; take either, and split cells too)
+  const head = (rows[0] || []).map((h) => h.trim().toLowerCase().replace(/[^a-z0-9,]/g, ''));
   if (/^\d+$/.test(head[0]) && head[1] === 'path') head.shift();
-  const version = /^(\d+),path$/.exec(head[0]);
+  const version = /^(\d+),?path$/.exec(head[0]);
   if (version) head[0] = 'path';
   if (version && version[1] !== '2') throw new Error(`export: format version ${version[1]}, expected 2`);
   const col = (name) => head.indexOf(name);
@@ -542,8 +543,8 @@ function addHits(rows) {
     session: col('session'),
     bot: col('bot'),
     ref: col('referrer'),
-    scheme: col('referrer scheme'),
-    size: col('screen size'),
+    scheme: col('referrerscheme'),
+    size: col('screensize'),
     loc: col('location'),
     date: col('date'),
   };

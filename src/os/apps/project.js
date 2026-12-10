@@ -72,17 +72,22 @@ export const mountProject = (start) => ({ top, bottom, ui, os }) => {
     <div class="k-layer k-over k-bg-cream es-shelf d3" style="--z:-10"></div>
     <div class="es-top"></div>`;
   const topBox = top.querySelector('.es-top');
-  function paintTop() {
-    once(`project/${p.id}`, `Viewed ${p.name}`);
+  let onTop = null; // the project the upper screen shows right now
+  // q is the project to show: this page's own, or a neighbour previewed while
+  // its icon sits in the middle of the fan (only the page's own counts as viewed)
+  function paintTop(q = p) {
+    if (q === p) once(`project/${p.id}`, `Viewed ${p.name}`);
+    if (q === onTop) return;
+    onTop = q;
     topBox.innerHTML = `
-      <div class="es-banner d3" style="--z:-3">${banner(p)}</div>
-      <div class="es-logo d3" style="--z:3;--c:${esc(p.color)}">
-        <span class="es-logo-tile" style="--c:${esc(p.color)}">${iconOf(p)}</span>
-        <span class="es-logo-name">${esc(p.short || p.name)}</span>
+      <div class="es-banner d3" style="--z:-3">${banner(q)}</div>
+      <div class="es-logo d3" style="--z:3;--c:${esc(q.color)}">
+        <span class="es-logo-tile" style="--c:${esc(q.color)}">${iconOf(q)}</span>
+        <span class="es-logo-name">${esc(q.short || q.name)}</span>
       </div>
-      <div class="es-nametag d3" style="--z:1"><span>${esc(p.name)}</span></div>
-      <p class="es-tagline d3" style="--z:0">${esc(p.tagline)}</p>
-      <div class="es-tags d3" style="--z:0">${p.stack.map((s) => `<span class="es-chip">${esc(s)}</span>`).join('')}</div>`;
+      <div class="es-nametag d3" style="--z:1"><span>${esc(q.name)}</span></div>
+      <p class="es-tagline d3" style="--z:0">${esc(q.tagline)}</p>
+      <div class="es-tags d3" style="--z:0">${q.stack.map((s) => `<span class="es-chip">${esc(s)}</span>`).join('')}</div>`;
     // the info line holds what fits; the rest is counted and lives on Tech Stack
     const tags = topBox.querySelector('.es-tags');
     const chips = [...tags.children];
@@ -164,6 +169,9 @@ export const mountProject = (start) => ({ top, bottom, ui, os }) => {
           t.dataset.d = String(d);
         });
         tag.textContent = fan[fanAt].label;
+        // a neighbour's icon in the middle previews that project up top
+        const id = fan[fanAt].id;
+        paintTop(id === 'next' ? next : id === 'prev' ? prev : p);
       };
       const turn = (step) => {
         fanAt = (fanAt + step + 5) % 5;
@@ -311,7 +319,10 @@ export const mountProject = (start) => ({ top, bottom, ui, os }) => {
   }
 
   function show(next, focus) {
-    if (next !== 'detail') once(`project/${p.id}/${next}`, `${p.name}: opened ${next}`);
+    if (next !== 'detail') {
+      once(`project/${p.id}/${next}`, `${p.name}: opened ${next}`);
+      paintTop(); // a sub-page is about this project, not a previewed neighbour
+    }
     ui.keyScroll = null;
     page.dataset.view = next;
     PAGES[next](focus);

@@ -234,9 +234,12 @@ const API = `https://${env.site}.goatcounter.com/api/v0`;
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 let lastCall = 0;
 
-// one call at a time, a little apart: the API allows only a few a second
+// one call at a time, a little apart: the API allows only a few a second.
+// gcCall(endpoint, { params, method, body, raw, retry }): raw gives
+// { status, buf } instead of parsed JSON; retry: false fails at once on 429
+// (the export's limit is an hour, not a second)
 let chain = Promise.resolve();
-function gc(endpoint, params = {}) {
+function gcCall(endpoint, { params = {}, method = 'GET', body, raw = false, retry = true } = {}) {
   const run = async () => {
     const wait = lastCall + 300 - Date.now();
     if (wait > 0) await pause(wait);
@@ -244,13 +247,24 @@ function gc(endpoint, params = {}) {
     for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') q.set(k, String(v));
     for (let attempt = 0; attempt < 3; attempt++) {
       lastCall = Date.now();
-      const r = await fetch(`${API}${endpoint}?${q}`, { headers: { Authorization: `Bearer ${env.token}`, Accept: 'application/json' } });
-      if (r.status === 429) {
+      const r = await fetch(`${API}${endpoint}${q.size ? `?${q}` : ''}`, {
+        method,
+        headers: { Authorization: `Bearer ${env.token}`, Accept: raw ? '*/*' : 'application/json', ...(body && { 'Content-Type': 'application/json' }) },
+        body: body && JSON.stringify(body),
+      });
+      if (r.status === 429 && retry) {
         await pause(1000 * (attempt + 1));
         continue;
       }
-      if (!r.ok) throw new Error(`GoatCounter ${endpoint}: ${r.status}`);
-      return r.json();
+      if (!r.ok) {
+        const text = await r.text().catch(() => '');
+        let why = '';
+        try {
+          why = JSON.parse(text).error || '';
+        } catch {}
+        throw new Error(`GoatCounter ${endpoint}: ${r.status}${why ? ` ${typeof why === 'string' ? why : JSON.stringify(why)}` : ''}`);
+      }
+      return raw ? { status: r.status, buf: Buffer.from(await r.arrayBuffer()) } : r.json();
     }
     throw new Error(`GoatCounter ${endpoint}: rate limited`);
   };
@@ -258,6 +272,7 @@ function gc(endpoint, params = {}) {
   chain = p.catch(() => {});
   return p;
 }
+const gc = (endpoint, params = {}) => gcCall(endpoint, { params });
 
 // ── days in the site's time zone ───────────────────────────────────────────
 // GoatCounter counts days in the time zone set on the site, so a "day" here
@@ -436,6 +451,255 @@ function cached(key, make, fresh) {
 }
 const stats = (days, fresh) => cached(`range:${days}`, () => collect(days), fresh);
 
+// ── visitor journeys ───────────────────────────────────────────────────────
+// The stats API has only totals. GoatCounter's export has every hit, with an
+// anonymous session id that ties one visit's page view and events together,
+// so a visit can be followed step by step. An export can be started only
+// once an hour, so the server keeps the hits in memory and each hour asks
+// for the ones after the last it has. A restart (a deploy) starts over, and
+// waits for GoatCounter's next free hour if the last export was recent.
+const HOUR = 3600e3;
+const KEEP_DAYS = 120;
+const GAP = 30 * 60e3; // a pause this long within one session starts a new visit
+const J = {
+  hits: [], // { t, p, s, l, r, b, o, z }, oldest first
+  paths: [], // { path, title, event }
+  pathAt: new Map(), // path → index in paths
+  lastHitId: 0,
+  visits: [],
+  updated: 0, // when the last export was merged
+  next: 0, // when the next export will be tried
+  running: false,
+  waiting: false, // on GoatCounter's hourly limit
+  error: '',
+  timer: null,
+};
+
+// RFC 4180: quoted fields may hold commas, quotes ("") and newlines
+function parseCSV(text) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else if (c === '"') quoted = false;
+      else field += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ',') {
+      row.push(field);
+      field = '';
+    } else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+    } else field += c;
+  }
+  if (field || row.length) {
+    row.push(field);
+    rows.push(row);
+  }
+  return rows;
+}
+
+// Go's "59m52.38s" → ms
+const goDuration = (s) => {
+  let ms = 0;
+  for (const [, n, u] of String(s).matchAll(/([\d.]+)(h|ms|m|s)/g)) ms += Number(n) * { h: HOUR, m: 60e3, s: 1e3, ms: 1 }[u];
+  return ms;
+};
+
+function pathIndex(path, title, event) {
+  let i = J.pathAt.get(path);
+  if (i === undefined) {
+    i = J.paths.length;
+    J.paths.push({ path, title, event });
+    J.pathAt.set(path, i);
+  } else if (title) J.paths[i].title = title; // the newest title wins
+  return i;
+}
+
+function addHits(rows) {
+  // the header's first cell carries the format version: "2,Path"
+  const head = (rows[0] || []).map((h) => h.trim().toLowerCase());
+  if (/^\d+$/.test(head[0]) && head[1] === 'path') head.shift();
+  const version = /^(\d+),path$/.exec(head[0]);
+  if (version) head[0] = 'path';
+  if (version && version[1] !== '2') throw new Error(`export: format version ${version[1]}, expected 2`);
+  const col = (name) => head.indexOf(name);
+  const c = {
+    path: col('path'),
+    title: col('title'),
+    event: col('event'),
+    browser: col('browser'),
+    system: col('system'),
+    session: col('session'),
+    bot: col('bot'),
+    ref: col('referrer'),
+    scheme: col('referrer scheme'),
+    size: col('screen size'),
+    loc: col('location'),
+    date: col('date'),
+  };
+  if (c.path < 0 || c.date < 0 || c.session < 0) throw new Error(`export: unexpected columns (${head.join(', ')})`);
+  const keepFrom = Date.now() - KEEP_DAYS * 864e5;
+  let added = 0;
+  for (const r of rows.slice(1)) {
+    if (r.length < head.length) continue;
+    const bot = r[c.bot];
+    if (bot && bot !== '0') continue;
+    const t = Date.parse(r[c.date]);
+    if (!(t >= keepFrom)) continue;
+    const event = /^(true|1)$/i.test(r[c.event]);
+    J.hits.push({
+      t,
+      p: pathIndex(r[c.path], r[c.title], event),
+      s: r[c.session],
+      l: r[c.loc] || '',
+      r: r[c.ref] || '',
+      rs: r[c.scheme] || '', // h: a URL, c: a campaign, g: a name like "Email", o: an app
+      b: r[c.browser] || '',
+      o: r[c.system] || '',
+      z: r[c.size] || '',
+    });
+    added++;
+  }
+  J.hits.sort((a, b) => a.t - b.t);
+  const first = J.hits.findIndex((h) => h.t >= keepFrom);
+  if (first > 0) J.hits.splice(0, first);
+  return added;
+}
+
+// hits → visits: one session's hits in time order, split at long pauses
+function buildVisits() {
+  const by = new Map();
+  for (const h of J.hits) {
+    const k = h.s || `solo:${h.t}:${h.p}`;
+    if (!by.has(k)) by.set(k, []);
+    by.get(k).push(h);
+  }
+  const visits = [];
+  const close = (hits) => {
+    if (!hits.length) return;
+    const first = hits[0];
+    const page = hits.find((h) => !J.paths[h.p].event) || first;
+    const src = (k) => page[k] || hits.find((h) => h[k])?.[k] || '';
+    visits.push({
+      t: first.t,
+      d: hits[hits.length - 1].t - first.t,
+      l: src('l'),
+      ...(() => {
+        const from = page.r && !J.paths[page.p].event ? page : hits.find((h) => h.r && !J.paths[h.p].event);
+        return { r: from?.r || '', rs: from?.rs || '' };
+      })(),
+      b: src('b'),
+      o: src('o'),
+      z: src('z'),
+      steps: hits.map((h) => [Math.round((h.t - first.t) / 1000), h.p]),
+    });
+  };
+  for (const hits of by.values()) {
+    let cur = [];
+    for (const h of hits) {
+      if (cur.length && h.t - cur[cur.length - 1].t > GAP) {
+        close(cur);
+        cur = [];
+      }
+      cur.push(h);
+    }
+    close(cur);
+  }
+  J.visits = visits.sort((a, b) => b.t - a.t);
+}
+
+async function exportOnce() {
+  const started = await gcCall('/export', { method: 'POST', body: { format: 'csv', ...(J.lastHitId && { start_from_hit_id: J.lastHitId }) }, retry: false });
+  console.log(`journeys: export ${started.id} started${J.lastHitId ? ` after hit ${J.lastHitId}` : ''}`);
+  let info = started;
+  for (let i = 0; i < 120 && !info.finished_at; i++) {
+    await pause(5000);
+    info = await gc(`/export/${started.id}`);
+  }
+  if (!info.finished_at) throw new Error('export: still not finished after ten minutes');
+  if (info.error) throw new Error(`export: ${info.error}`);
+  let added = 0;
+  if (info.num_rows > 0) {
+    let got;
+    for (let i = 0; i < 12; i++) {
+      got = await gcCall(`/export/${started.id}/download`, { raw: true });
+      if (got.status !== 202) break;
+      await pause(5000);
+    }
+    const buf = got.buf[0] === 0x1f && got.buf[1] === 0x8b ? zlib.gunzipSync(got.buf) : got.buf;
+    added = addHits(parseCSV(buf.toString('utf8')));
+  }
+  if (info.last_hit_id > J.lastHitId) J.lastHitId = info.last_hit_id;
+  return added;
+}
+
+async function exportLoop() {
+  if (J.running) return;
+  J.running = true;
+  try {
+    const added = await exportOnce();
+    buildVisits();
+    J.updated = Date.now();
+    J.error = '';
+    J.waiting = false;
+    J.next = Date.now() + HOUR + 60e3;
+    console.log(`journeys: ${added} new hits, ${J.hits.length} kept, ${J.visits.length} visits`);
+  } catch (err) {
+    const msg = String(err.message || err);
+    const wait = /rate limit/i.test(msg) ? goDuration(msg.split(/try again in/i)[1] || '') : 0;
+    J.waiting = wait > 0;
+    J.error = J.waiting ? '' : msg;
+    J.next = Date.now() + (J.waiting ? wait + 30e3 : 10 * 60e3);
+    console.error(`journeys: ${msg}`);
+  } finally {
+    J.running = false;
+    clearTimeout(J.timer);
+    J.timer = setTimeout(exportLoop, Math.max(5e3, J.next - Date.now()));
+    J.timer.unref?.();
+  }
+}
+// JOURNEYS_CSV=<file>: for trying the page locally, read a saved export
+// instead of using up GoatCounter's one export an hour
+if (process.env.JOURNEYS_CSV) {
+  fs.readFile(process.env.JOURNEYS_CSV, 'utf8').then((text) => {
+    addHits(parseCSV(text));
+    buildVisits();
+    J.updated = Date.now();
+    console.log(`journeys: ${J.visits.length} visits from ${process.env.JOURNEYS_CSV}`);
+  });
+} else if (statsReady) setTimeout(exportLoop, 3000).unref?.();
+
+// the visits that began in the range, newest first, in a compact form
+async function journeys(days) {
+  const span = await spanOf({ days });
+  const from = Date.parse(span.start);
+  const visits = J.visits.filter((v) => v.t >= from);
+  const used = new Set(visits.flatMap((v) => v.steps.map((s) => s[1])));
+  return {
+    days,
+    tz: span.tz,
+    start: span.first,
+    end: span.last,
+    updated: J.updated ? new Date(J.updated).toISOString() : null,
+    next: J.next ? new Date(J.next).toISOString() : null,
+    running: J.running,
+    waiting: J.waiting,
+    error: J.error,
+    paths: J.paths.map((p, i) => (used.has(i) ? p : null)),
+    visits,
+  };
+}
+
 // ── /stats ─────────────────────────────────────────────────────────────────
 const PRIVATE = {
   'Cache-Control': 'no-store',
@@ -448,6 +712,15 @@ const PRIVATE = {
 };
 const html = (body) => ({ ...PRIVATE, 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': Buffer.byteLength(body) });
 const json = (body) => ({ ...PRIVATE, 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(body) });
+// JSON, gzipped when it's big and the browser takes it (journeys can be large)
+function sendJSON(req, res, status, data) {
+  const raw = Buffer.from(JSON.stringify(data));
+  if (raw.length > 2048 && /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) {
+    const body = zlib.gzipSync(raw, { level: 6 });
+    return send(res, status, body, { ...PRIVATE, 'Content-Type': 'application/json; charset=utf-8', 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding', 'Content-Length': body.length });
+  }
+  return send(res, status, raw, { ...PRIVATE, 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': raw.length });
+}
 const page = (name) => fs.readFile(path.join(ROOT, name), 'utf8');
 
 async function serveStats(req, res, url) {
@@ -507,6 +780,20 @@ async function serveStats(req, res, url) {
       console.error(err);
       const body = JSON.stringify({ error: 'goatcounter', message: String(err.message || err) });
       return send(res, 502, body, json(body));
+    }
+  }
+
+  if (route === '/stats/journeys' && req.method === 'GET') {
+    if (!signedIn(req)) {
+      const body = JSON.stringify({ error: 'signed-out' });
+      return send(res, 401, body, json(body));
+    }
+    const days = Number(url.searchParams.get('days'));
+    try {
+      return sendJSON(req, res, 200, await journeys(RANGES.has(days) ? days : 30));
+    } catch (err) {
+      console.error(err);
+      return sendJSON(req, res, 502, { error: 'goatcounter', message: String(err.message || err) });
     }
   }
 

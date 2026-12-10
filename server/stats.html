@@ -215,6 +215,49 @@
       .btn.sm { padding: 3px 10px; font-size: 13px; }
       .btn:disabled { opacity: 0.4; cursor: default; }
       .empty.bad { color: var(--critical); font-weight: 700; }
+      /* ── visitor journeys ── */
+      .see { margin: 0 0 10px; }
+      .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+      .chip {
+        font: inherit; font-size: 13px; font-weight: 700; color: var(--muted); cursor: pointer;
+        background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px;
+      }
+      .chip:hover { color: var(--text); }
+      .chip[aria-pressed='true'] { background: var(--text); color: var(--bg); border-color: var(--text); }
+      .jbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 12px; }
+      .jbar label { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--muted); }
+      .jbar select {
+        font: inherit; font-size: 13px; font-weight: 600; color: var(--text); background: var(--surface);
+        border: 1px solid var(--line); border-radius: 8px; padding: 3px 6px; max-width: 200px;
+      }
+      .pill { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; background: var(--series-soft); color: var(--text); border-radius: 999px; padding: 2px 4px 2px 11px; }
+      .pill button { font: inherit; font-weight: 800; border: 0; background: none; color: inherit; cursor: pointer; padding: 0 6px; border-radius: 999px; }
+      .jlist-head { margin: 18px 6px 4px; font-size: 12px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+      .visits { list-style: none; margin: 0; padding: 0; }
+      .visit {
+        display: grid; grid-template-columns: 128px minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) 128px;
+        gap: 2px 14px; align-items: center; padding: 8px 6px; border-bottom: 1px solid var(--grid); border-radius: 8px; font-size: 14px;
+      }
+      .visit:hover, .visit[aria-expanded='true'] { background: var(--surface-2); }
+      .visit > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .visit .v-when { font-weight: 700; }
+      .visit .v-where { font-weight: 600; }
+      .visit .v-from, .visit .v-dev, .visit .v-len { color: var(--muted); font-weight: 600; }
+      .visit .v-len { text-align: right; }
+      .visit .v-tags { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 4px; white-space: normal; }
+      .badge { font-size: 11.5px; font-weight: 800; padding: 1px 8px; border-radius: 999px; background: var(--series-soft); color: var(--text); }
+      .badge.bad { background: var(--critical); color: #fff; }
+      .steps { list-style: none; margin: 0; padding: 2px 0 4px; }
+      .steps li { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px; font-size: 13.5px; padding: 2px 0; }
+      .steps .at { color: var(--muted); text-align: right; font-weight: 700; }
+      .steps li.quiet { color: var(--faint); }
+      .more { margin-top: 10px; }
+      @media (max-width: 700px) {
+        .visit { grid-template-columns: minmax(0, 1fr) auto; }
+        .visit .v-where, .visit .v-from, .visit .v-dev { grid-column: 1 / -1; }
+        .visit .v-len { grid-row: 1; grid-column: 2; }
+        .visit .v-tags { grid-column: 1 / -1; }
+      }
       footer { color: var(--muted); font-size: 13px; margin: 28px 4px 0; }
       footer a { color: inherit; }
       .skeleton { color: var(--muted); padding: 40px 0; text-align: center; }
@@ -335,8 +378,8 @@
         return `<ul class="bars">${rows
           .map((r) => {
             const share = of ? pct(r.count, of) : '';
-            const x = r.count > 0 ? opens(r, ctx) : '';
-            const tip = `${r.name}\n${fmt(r.count)} ${r.count === 1 ? unit.replace(/s$/, '') : unit}${of ? ` · ${share} of visitors` : ''}${x ? '\nClick for details' : ''}`;
+            const x = r.count > 0 ? (r.act ? ` data-act="${r.act}" data-arg="${esc(r.arg)}" role="button"` : opens(r, ctx)) : '';
+            const tip = `${r.name}\n${fmt(r.count)} ${r.count === 1 ? unit.replace(/s$/, '') : unit}${of ? ` · ${share} of visitors` : ''}${x ? (r.act ? '\nClick to filter by this' : '\nClick for details') : ''}`;
             return `<li class="bar${x ? ' x' : ''}" tabindex="0" data-tip="${esc(tip)}"${x}>
               <span class="name">${x ? chev : ''}${esc(r.name)}</span>
               <span class="num">${fmt(r.count)}${of ? `<small>${share}</small>` : ''}</span>
@@ -456,12 +499,13 @@
       const scopeText = (ctx) => (ctx ? `on ${long(ctx)}` : `in the last ${D.days} days`);
 
       // one path or several, over the range or on a day
-      function pathView(r, idList, ctx) {
+      function pathView(r, idList, ctx, label = '') {
         const V = r.visitors;
         const multi = r.paths.length > 1;
         const parts = [
           `<p class="dz-head"><b>${fmt(V)}</b> ${multi ? 'visitors, counted once per event' : V === 1 ? 'visitor' : 'visitors'} ${esc(scopeText(ctx))}${multi ? ' (someone who did more than one counts in each)' : ''}.</p>`,
         ];
+        if (V) parts.push(`<button type="button" class="btn sm see" data-act="jpath" data-arg="${esc(r.paths.map((p) => p.path).join(','))}" data-label="${esc(label)}"${ctx ? ` data-jday="${ctx}"` : ''}>See ${V === 1 ? 'this visit' : 'these visits'} step by step</button>`);
         if (ctx && r.hourly?.some((n) => n)) parts.push(chart({ rows: hourCols(r.hourly), H: 130, axisW: 46, label: 'Visitors by hour' }));
         if (!ctx && r.daily?.some((x) => x.n)) parts.push(chart({ rows: dayCols(r.daily), H: 130, label: 'Visitors per day' }));
         const of = V;
@@ -498,7 +542,7 @@
         try {
           const r = await detail({ ids: list, ...(country && { country }), ...when(ctx) });
           if (body.dataset.req !== token || !body.isConnected) return;
-          body.innerHTML = country ? regionsView(r, label) : pathView(r, list.split(','), ctx);
+          body.innerHTML = country ? regionsView(r, label) : pathView(r, list.split(','), ctx, label);
           mount(body);
         } catch (err) {
           if (body.dataset.req === token) body.innerHTML = `<p class="empty bad">Couldn’t load this: ${esc(err.message)}</p>`;
@@ -600,6 +644,7 @@
           .sort((a, b) => b.count - a.count)
           .map((e) => ({ name: e.title || e.path, count: e.count, ids: [e.id] }));
         return [
+          V ? `<button type="button" class="btn sm see" data-act="jday" data-jday="${r.day}">See this day’s visits step by step</button>` : '',
           V ? chart({ rows: hourCols(r.hourly), H: 150, axisW: 46, label: 'Visitors by hour' }) : '',
           V ? `<p class="note">Hours are ${esc(zoneName(r.tz))}, the time zone set in GoatCounter.</p>` : '',
           `<div class="dz-grid">`,
@@ -613,6 +658,306 @@
           `</div>`,
         ].join('');
       }
+
+      // ── visitor journeys ──
+      // Every visit step by step, from GoatCounter's hourly export (the server
+      // keeps it). Filters narrow the visits; the lists above the visits
+      // describe whichever visits are left.
+      let JD = null; // the range's visits, with what's worked out from them
+      let jDays = 0; // the range JD is for
+      const JF = { tags: new Set(), cc: '', from: '', device: '', paths: null, day: '' };
+      let jShown = 25;
+      const TAGS = [
+        ['pdf', 'Got the résumé PDF', (p) => p === 'resume/open' || p === 'resume/save'],
+        ['contact', 'Reached out', (p) => p.startsWith('contact/')],
+        ['resume', 'Read the résumé', (p) => p.startsWith('resume/chapter/')],
+        ['project', 'Looked at a project', (p) => p.startsWith('project/')],
+        ['minute', 'Stayed a minute+', (p) => p === 'engaged/1m'],
+        ['game', 'Played a game', (p) => /^play\/[^/]+$/.test(p)],
+        ['problem', 'Hit a problem', (p) => p.startsWith('error/') || p.startsWith('problem/') || /^play\/.*(failed|rejected)/.test(p)],
+      ];
+      const TAG = Object.fromEntries(TAGS.map(([k, label]) => [k, label]));
+      // events that record the visit rather than a choice the visitor made
+      const NOISE = /^(visit|engaged|perf|input)\//;
+      const US = { AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware', DC: 'Washington, D.C.', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa', KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland', MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota', MS: 'Mississippi', MO: 'Missouri', MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey', NM: 'New Mexico', NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', RI: 'Rhode Island', SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VT: 'Vermont', VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming', PR: 'Puerto Rico' };
+      const SUB = {
+        US,
+        IN: { AN: 'Andaman and Nicobar', AP: 'Andhra Pradesh', AR: 'Arunachal Pradesh', AS: 'Assam', BR: 'Bihar', CH: 'Chandigarh', CT: 'Chhattisgarh', CG: 'Chhattisgarh', DH: 'Dadra and Nagar Haveli and Daman and Diu', DN: 'Dadra and Nagar Haveli', DD: 'Daman and Diu', DL: 'Delhi', GA: 'Goa', GJ: 'Gujarat', HR: 'Haryana', HP: 'Himachal Pradesh', JK: 'Jammu and Kashmir', JH: 'Jharkhand', KA: 'Karnataka', KL: 'Kerala', LA: 'Ladakh', LD: 'Lakshadweep', MP: 'Madhya Pradesh', MH: 'Maharashtra', MN: 'Manipur', ML: 'Meghalaya', MZ: 'Mizoram', NL: 'Nagaland', OR: 'Odisha', OD: 'Odisha', PY: 'Puducherry', PB: 'Punjab', RJ: 'Rajasthan', SK: 'Sikkim', TN: 'Tamil Nadu', TG: 'Telangana', TS: 'Telangana', TR: 'Tripura', UP: 'Uttar Pradesh', UT: 'Uttarakhand', UK: 'Uttarakhand', WB: 'West Bengal' },
+        CA: { AB: 'Alberta', BC: 'British Columbia', MB: 'Manitoba', NB: 'New Brunswick', NL: 'Newfoundland and Labrador', NS: 'Nova Scotia', NT: 'Northwest Territories', NU: 'Nunavut', ON: 'Ontario', PE: 'Prince Edward Island', QC: 'Quebec', SK: 'Saskatchewan', YT: 'Yukon' },
+      };
+      let regionNames = null;
+      try {
+        regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
+      } catch {}
+      const countryName = (cc) => {
+        try {
+          return regionNames?.of(cc) || cc;
+        } catch {
+          return cc;
+        }
+      };
+      const flag = (cc) => (/^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map((c) => 0x1f1a5 + c.charCodeAt(0))) : '');
+      // h: a URL, so its site; c: a campaign tag; g, o: a name or an app
+      function refHost(r, scheme = 'h') {
+        if (!r) return 'Direct or unknown';
+        if (scheme === 'c') return `Campaign: ${r}`;
+        if (scheme && scheme !== 'h') return r;
+        try {
+          return new URL(r.includes('://') ? r : `https://${r}`).hostname.replace(/^www\./, '') || r;
+        } catch {
+          return r;
+        }
+      }
+      // GoatCounter's screen size: "width,height,scale"
+      function deviceOf(z) {
+        const w = parseInt(String(z).split(',')[0], 10);
+        if (!w) return 'Unknown';
+        return w <= 500 ? 'Phone' : w <= 1024 ? 'Tablet' : w <= 1920 ? 'Desktop' : 'Large desktop';
+      }
+      function took(ms) {
+        const s = Math.round(ms / 1000);
+        if (s < 1) return '–';
+        if (s < 60) return `${s}s`;
+        const m = Math.floor(s / 60);
+        return m < 60 ? `${m}m ${String(s % 60).padStart(2, '0')}s` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
+      }
+      const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+      const stepName = (p) => (!p ? 'Something' : p.event ? p.title || p.path : p.path === '/' ? 'Loaded the site' : `Loaded ${p.path}`);
+
+      function prepJourneys(data) {
+        let fmtDay, fmtWhen;
+        try {
+          fmtDay = new Intl.DateTimeFormat('en-CA', { timeZone: data.tz, year: 'numeric', month: '2-digit', day: '2-digit' });
+          fmtWhen = new Intl.DateTimeFormat('en-US', { timeZone: data.tz, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+        } catch {
+          fmtDay = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' });
+          fmtWhen = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+        }
+        for (const v of data.visits) {
+          const paths = v.steps.map(([, i]) => data.paths[i]?.path || '');
+          v.set = new Set(paths);
+          v.tags = new Set(TAGS.filter(([, , test]) => paths.some(test)).map(([k]) => k));
+          const [cc = '', rg = ''] = String(v.l || '').toUpperCase().split('-');
+          v.cc = cc;
+          v.country = cc ? countryName(cc) : 'Unknown';
+          v.place = rg && cc ? `${SUB[cc]?.[rg] || rg}, ${cc === 'US' ? 'US' : v.country}` : v.country;
+          v.from = refHost(v.r, v.rs);
+          v.device = deviceOf(v.z);
+          v.day = fmtDay.format(v.t);
+          v.when = fmtWhen.format(v.t);
+          const choices = v.steps.filter(([, i]) => data.paths[i]?.event && !NOISE.test(data.paths[i].path));
+          v.last = choices.length ? stepName(data.paths[choices[choices.length - 1][1]]) : 'Left before doing anything';
+          const firstApp = v.steps.find(([, i]) => /^(app|jump)\//.test(data.paths[i]?.path || ''));
+          v.firstApp = firstApp ? stepName(data.paths[firstApp[1]]) : 'Opened no app';
+        }
+        return data;
+      }
+
+      const jMatch = (v) =>
+        [...JF.tags].every((k) => v.tags.has(k)) &&
+        (!JF.cc || v.cc === JF.cc) &&
+        (!JF.from || v.from === JF.from) &&
+        (!JF.device || v.device === JF.device) &&
+        (!JF.day || v.day === JF.day) &&
+        (!JF.paths || JF.paths.list.some((p) => v.set.has(p)));
+
+      // count(visits, key): [{ name, count }] of a per-visit value, biggest first
+      function tally(visits, key, limit = 10) {
+        const m = new Map();
+        for (const v of visits) {
+          const k = typeof key === 'function' ? key(v) : v[key];
+          m.set(k, (m.get(k) || 0) + 1);
+        }
+        return [...m].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count).slice(0, limit);
+      }
+      function options(key, all, label, value = (v) => v[key], name = (v) => v[key]) {
+        const m = new Map();
+        for (const v of all) {
+          const k = value(v);
+          if (!m.has(k)) m.set(k, { name: name(v), n: 0 });
+          m.get(k).n++;
+        }
+        const opts = [...m].sort((a, b) => b[1].n - a[1].n);
+        return `<label>${esc(label)} <select data-jf="${key}"><option value="">Any</option>${opts
+          .map(([k, o]) => `<option value="${esc(k)}"${JF[key] === k ? ' selected' : ''}>${esc(o.name)} (${fmt(o.n)})</option>`)
+          .join('')}</select></label>`;
+      }
+
+      function journeysStatus(J) {
+        const at = (iso) => (iso ? new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '');
+        if (!J.updated) {
+          if (J.waiting) return `GoatCounter allows one export an hour, and the server (restarted recently) is waiting for the next one, around ${at(J.next)}. Visits show up then.`;
+          if (J.error) return `Couldn’t get GoatCounter’s export: ${esc(J.error)}. Trying again around ${at(J.next)}.`;
+          return 'Getting the first export from GoatCounter. This takes a minute or two; press Refresh after that.';
+        }
+        const problem = J.error ? ` The last update failed (${esc(J.error)}).` : '';
+        return `From GoatCounter’s export at ${at(J.updated)}${J.next ? `; the next comes around ${at(J.next)}, so the last hour may be missing` : ''}.${problem}`;
+      }
+
+      function renderJourneys() {
+        const box = document.getElementById('journeys');
+        if (!box) return;
+        if (!JD) {
+          box.innerHTML = '<p class="empty">Loading visits…</p>';
+          return;
+        }
+        const all = JD.visits;
+        const visits = all.filter(jMatch);
+        const parts = [`<p class="note jstatus">${journeysStatus(JD)}</p>`];
+        if (!all.length) {
+          box.innerHTML = parts.join('') + (JD.updated ? '<p class="empty">No visits in this range yet.</p>' : '');
+          return;
+        }
+
+        // filters
+        const pills = [];
+        if (JF.paths) pills.push(`<span class="pill">Did: ${esc(JF.paths.label)} <button type="button" data-act="jclear" data-arg="paths" aria-label="Remove this filter">×</button></span>`);
+        if (JF.day) pills.push(`<span class="pill">On ${esc(long(JF.day))} <button type="button" data-act="jclear" data-arg="day" aria-label="Remove this filter">×</button></span>`);
+        parts.push(`<div class="chips" role="group" aria-label="Only visits that">${TAGS.map(
+          ([k, label]) => `<button type="button" class="chip" data-act="jtag" data-arg="${k}" aria-pressed="${JF.tags.has(k)}">${esc(label)}</button>`,
+        ).join('')}</div>`);
+        parts.push(
+          `<div class="jbar">${options('cc', all, 'Country', (v) => v.cc, (v) => `${flag(v.cc)} ${v.country}`.trim())}${options('from', all, 'From', (v) => v.from)}${options('device', all, 'Device', (v) => v.device)}${pills.join('')}${
+            pills.length || JF.tags.size || JF.cc || JF.from || JF.device ? '<button type="button" class="btn sm" data-act="jclear" data-arg="all">Clear filters</button>' : ''
+          }</div>`,
+        );
+
+        // what the matching visits have in common
+        const N = visits.length;
+        const times = visits.map((v) => v.d).sort((a, b) => a - b);
+        const median = N ? times[Math.floor((N - 1) / 2)] : 0;
+        parts.push(`<p class="dz-head"><b>${fmt(N)}</b> of ${plural(all.length, 'visit')} in the last ${JD.days} days · half stayed longer than <b>${took(median)}</b></p>`);
+        if (N) {
+          const own = new Set(JF.paths?.list || []);
+          const did = new Map();
+          for (const v of visits)
+            for (const p of v.set) {
+              const info = JD.pathByName.get(p);
+              if (!info?.event || NOISE.test(p) || own.has(p)) continue;
+              did.set(p, (did.get(p) || 0) + 1);
+            }
+          const also = [...did]
+            .map(([p, count]) => ({ name: stepName(JD.pathByName.get(p)), count, act: 'jpath', arg: p }))
+            .sort((a, b) => b.count - a.count)
+            .slice(0, 14);
+          parts.push(
+            `<div class="dz-grid">${[
+              mini(JF.paths || JF.tags.size ? 'What these visits also did' : 'What visits did', bars(also, { of: N, empty: 'Nothing beyond loading the site.', unit: 'visits' }) + '<p class="note">Click one to see only the visits that did it.</p>', true),
+              mini('Where they were', bars(tally(visits, 'place'), { of: N, unit: 'visits' })),
+              mini('Where they came from', bars(tally(visits, 'from'), { of: N, unit: 'visits' })),
+              mini('First app they opened', bars(tally(visits, 'firstApp'), { of: N, unit: 'visits' })),
+              mini('Last thing they did', bars(tally(visits, 'last'), { of: N, unit: 'visits' })),
+            ].join('')}</div>`,
+          );
+        }
+
+        // the visits themselves
+        parts.push(`<h4 class="jlist-head">Visits, newest first</h4>`);
+        if (!N) parts.push('<p class="empty">No visits match these filters.</p>');
+        else {
+          parts.push(
+            `<ol class="visits">${visits
+              .slice(0, jShown)
+              .map((v) => {
+                const i = all.indexOf(v);
+                const tags = [...v.tags].map((k) => `<span class="badge${k === 'problem' ? ' bad' : ''}">${esc(TAG[k])}</span>`).join('');
+                return `<li class="visit x" tabindex="0" role="button" aria-expanded="false" data-act="jvisit" data-arg="${i}">
+                  <span class="v-when">${chev}${esc(v.when)}</span>
+                  <span class="v-where" title="${esc(v.place)}">${flag(v.cc)} ${esc(v.place)}</span>
+                  <span class="v-from" title="${esc(v.from)}">${esc(v.from)}</span>
+                  <span class="v-dev">${esc(v.device)}${v.o ? ` · ${esc(v.o.replace(/\s[\d.]+$/, ''))}` : ''}</span>
+                  <span class="v-len">${took(v.d)} · ${plural(v.steps.length, 'step')}</span>
+                  ${tags ? `<span class="v-tags">${tags}</span>` : ''}
+                </li>`;
+              })
+              .join('')}</ol>`,
+          );
+          if (N > jShown) parts.push(`<button type="button" class="btn sm more" data-act="jmore">Show ${fmt(Math.min(50, N - jShown))} more of ${fmt(N - jShown)}</button>`);
+        }
+        box.innerHTML = parts.join('');
+      }
+
+      function visitSteps(v) {
+        const rows = [`<li><span class="at">0:00</span><span>Arrived${v.r ? ` from <b>${esc(v.from)}</b>` : ''} · ${esc([v.b, v.o, v.device].filter(Boolean).join(' · '))} · ${flag(v.cc)} ${esc(v.place)}</span></li>`];
+        for (const [s, i] of v.steps) {
+          const p = JD.paths[i];
+          rows.push(`<li class="${p && NOISE.test(p.path) ? 'quiet' : ''}"><span class="at">+${clock(s)}</span><span>${esc(stepName(p))}</span></li>`);
+        }
+        return `<ol class="steps">${rows.join('')}</ol>`;
+      }
+      function toggleVisit(el) {
+        const open = el.getAttribute('aria-expanded') === 'true';
+        const next = el.nextElementSibling;
+        if (open) {
+          if (next?.classList.contains('drawer')) next.remove();
+          el.setAttribute('aria-expanded', 'false');
+          return;
+        }
+        const v = JD?.visits[Number(el.dataset.arg)];
+        if (!v) return;
+        el.setAttribute('aria-expanded', 'true');
+        const li = document.createElement('li');
+        li.className = 'drawer';
+        li.innerHTML = visitSteps(v);
+        el.after(li);
+      }
+
+      async function loadJourneys(fresh = false) {
+        if (JD && jDays === days && !fresh) return renderJourneys();
+        const want = days;
+        JD = null;
+        renderJourneys();
+        try {
+          const data = await getJSON(`/stats/journeys?days=${want}`);
+          if (want !== days) return;
+          data.pathByName = new Map(data.paths.filter(Boolean).map((p) => [p.path, p]));
+          JD = prepJourneys(data);
+          jDays = want;
+          renderJourneys();
+        } catch (err) {
+          const box = document.getElementById('journeys');
+          if (box) box.innerHTML = `<p class="empty bad">Couldn’t load the visits: ${esc(err.message)}</p>`;
+        }
+      }
+      function showJourneys() {
+        jShown = 25;
+        renderJourneys();
+        document.getElementById('journeys-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      function journeyAct(act, el) {
+        const arg = el.dataset.arg || '';
+        if (act === 'jtag') JF.tags.has(arg) ? JF.tags.delete(arg) : JF.tags.add(arg);
+        else if (act === 'jpath') {
+          JF.paths = { list: arg.split(','), label: el.dataset.label || stepName(JD?.pathByName.get(arg)) || arg };
+          JF.day = el.dataset.jday || (el.closest('#journeys') ? JF.day : '');
+          if (!el.closest('#journeys')) return showJourneys();
+        } else if (act === 'jday') {
+          JF.day = el.dataset.jday;
+          return showJourneys();
+        } else if (act === 'jclear') {
+          if (arg === 'paths') JF.paths = null;
+          else if (arg === 'day') JF.day = '';
+          else {
+            JF.tags.clear();
+            JF.paths = null;
+            JF.day = '';
+            JF.cc = JF.from = JF.device = '';
+          }
+        } else if (act === 'jmore') {
+          jShown += 50;
+          return renderJourneys();
+        } else if (act === 'jvisit') return toggleVisit(el);
+        else return;
+        jShown = 25;
+        renderJourneys();
+      }
+      document.addEventListener('change', (e) => {
+        const sel = e.target.closest?.('select[data-jf]');
+        if (!sel) return;
+        JF[sel.dataset.jf] = sel.value;
+        jShown = 25;
+        renderJourneys();
+      });
 
       // ── the page ──
       function render() {
@@ -664,6 +1009,13 @@
         const per = ['0', '1', '2-3', '4-plus'].map((b, i) => ({ name: ['No apps', '1 app', '2–3 apps', '4 or more apps'][i], count: ev(`visit/apps/${b}`), ids: ids(`visit/apps/${b}`) }));
         parts.push(card('Apps opened per visit', left ? `${pct(explored, left)} of visits opened at least one app. Counted as visitors leave.` : 'Counted as visitors leave.', bars(per, { of: 0, unit: 'visits', empty: 'No finished visits recorded yet.' })));
         parts.push(`</div>`);
+
+        // ── visitor journeys ──
+        parts.push(
+          `<h3 class="part">Visitor journeys</h3><section class="card wide" id="journeys-card"><h2>Every visit, step by step</h2>
+          <p class="why">Pick what a visit did, where it came from or what it ran on; the lists describe the visits that are left, and each visit opens to show every step. A visit is anonymous: GoatCounter ties one visit’s steps together for a few hours, and nothing ties visits to a person.</p>
+          <div id="journeys"></div></section>`,
+        );
 
         // ── what they look at ──
         parts.push(`<h3 class="part">What they look at</h3><div class="grid">`);
@@ -800,6 +1152,7 @@
 
         $('#out').innerHTML = parts.join('');
         mount($('#out'));
+        renderJourneys();
         $('#gc-link').innerHTML = `Everything here is also on the <a href="https://${esc(D.site)}.goatcounter.com" target="_blank" rel="noopener">GoatCounter dashboard</a>.`;
       }
 
@@ -811,7 +1164,7 @@
           if (act.dataset.act === 'day-close') return closeDay();
           if (act.dataset.act === 'day-prev') return showDay(addDays(openDay, -1));
           if (act.dataset.act === 'day-next') return showDay(addDays(openDay, 1));
-          return;
+          return journeyAct(act.dataset.act, act);
         }
         if (e.target.closest('a, summary, form')) return;
         const x = e.target.closest('[data-ids]');
@@ -821,10 +1174,10 @@
       });
       document.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
-        const el = e.target.closest?.('[data-ids], [data-day]');
-        if (!el || el !== e.target) return;
+        const el = e.target.closest?.('[role="button"]');
+        if (!el || el !== e.target || el.tagName === 'BUTTON') return;
         e.preventDefault();
-        el.dataset.ids ? toggle(el) : showDay(el.dataset.day);
+        el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       });
 
       // ── loading ──
@@ -845,6 +1198,7 @@
           updated = new Date(D.updated);
           render();
           tick();
+          loadJourneys(fresh);
         } catch (err) {
           status.className = 'status bad';
           status.textContent = `Couldn’t load the stats: ${err.message}. Try Refresh in a minute.`;

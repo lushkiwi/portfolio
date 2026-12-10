@@ -1146,6 +1146,35 @@ html:not(.sharp) .screen-lcd:has(.hires) {
     inset 0 2px 5px rgba(0, 0, 0, 0.2),
     0 1px 0 rgba(255, 255, 255, 0.7);
 }
+/* folders: the manila folder fills a pale tile, as on the handheld */
+.hm-folder .hm-icon {
+  background: linear-gradient(160deg, #fffaf0, #efe4c8);
+}
+.hm-folder .hm-icon .hm-fsvg {
+  width: 90%;
+  height: 90%;
+  font-family: var(--ui-font);
+  filter: drop-shadow(0 1px 1px rgba(90, 60, 10, 0.25));
+}
+/* inside a folder the tray takes on the folder's colour */
+.hm-tray.in-folder {
+  border-color: #d8c79c;
+  background: #ece0bf;
+}
+.hm-tray.in-folder .hm-tile.empty::before {
+  background: #ddcfa8;
+}
+/* opening or closing a folder: the icons drop in one column after another */
+.hm-tray.into .hm-tile:not(.empty) {
+  animation: hm-into 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  animation-delay: calc(var(--col, 0) * 28ms);
+}
+@keyframes hm-into {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.86);
+  }
+}
 /* the cursor: four mint corner brackets around the selected icon */
 .hm-cursor {
   position: absolute;
@@ -1287,6 +1316,7 @@ html:not(.sharp) .screen-lcd:has(.hires) {
   .view,
   .hm-pattern,
   .hm-float .hm-tile,
+  .hm-tray.into .hm-tile,
   .hm-cursor,
   .hm-date i,
   .hint.pulse {

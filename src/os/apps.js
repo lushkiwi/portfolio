@@ -39,3 +39,10 @@ export function buildApps() {
     { id: 'settings', title: 'Settings', subtitle: 'Shell colour, screen and power', color: '#64748b', icon: ICONS.gear, mount: mountSettings },
   ];
 }
+
+// Folders on the home menu, as on the handheld. Each takes the place of its
+// first app; the rest of the home menu keeps its order.
+export const FOLDERS = [
+  { id: 'projects', title: 'Projects', noun: 'projects', apps: projects.map((p) => p.id) },
+  { id: 'games', title: 'Games', noun: 'games and players', apps: ['game', 'gba', 'nds', 'n3ds'] },
+];

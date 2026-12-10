@@ -48,6 +48,25 @@ export const ICONS = {
 // Full-colour icons for the home menu's applet bar.
 const art = (box, inner) => `<svg viewBox="${box}" aria-hidden="true">${inner}</svg>`;
 
+// The home menu's folders, drawn like the handheld's own: a manila folder with
+// its name written on the front, and the same folder opened (the first icon
+// inside a folder, which closes it). Full colour, so not through svg() above.
+export const folderIcon = (name) =>
+  `<svg class="hm-fsvg" viewBox="0 0 64 64" aria-hidden="true">
+    <path d="M8 11h15.5l5 5H56a3 3 0 0 1 3 3v33a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V14a3 3 0 0 1 3-3z" fill="#d49b2f"/>
+    <rect x="10" y="19" width="44" height="17" rx="1.5" fill="#fffdf6"/>
+    <path d="M5 26.5a3 3 0 0 1 3-3h48a3 3 0 0 1 3 3V52a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z" fill="#f3c24f"/>
+    <path d="M8 25.5h48" stroke="#fbe09a" stroke-width="1.6" stroke-linecap="round"/>
+    <text x="32" y="44.5" text-anchor="middle" font-size="${name.length > 7 ? 9.5 : 11}" font-weight="900" fill="#80570f">${esc(name)}</text>
+  </svg>`;
+export const FOLDER_OPEN = `<svg class="hm-fsvg" viewBox="0 0 64 64" aria-hidden="true">
+    <path d="M8 9h15.5l5 5H56a3 3 0 0 1 3 3v31H5V12a3 3 0 0 1 3-3z" fill="#d49b2f"/>
+    <rect x="11" y="15" width="40" height="22" rx="1.5" fill="#fffdf6" transform="rotate(-5 31 26)"/>
+    <rect x="14" y="18" width="40" height="20" rx="1.5" fill="#fff" transform="rotate(3 34 28)"/>
+    <path d="M3.2 30h50.6a3 3 0 0 1 2.9 2.2l4.1 16A3 3 0 0 1 57.9 52H9.6a3 3 0 0 1-2.9-2.3L.3 33.7A3 3 0 0 1 3.2 30z" fill="#f3c24f"/>
+    <path d="M4 32.5h49" stroke="#fbe09a" stroke-width="1.6" stroke-linecap="round"/>
+  </svg>`;
+
 export const APPLETS = {
   settings: art(
     '0 0 40 32',

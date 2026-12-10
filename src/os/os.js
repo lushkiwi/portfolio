@@ -7,9 +7,9 @@ import { contact } from '../content.js';
 // the kit first, so its CSS comes before the apps' own and they can override it
 import { UI } from './kit.js';
 import { track } from '../metrics.js';
-import { buildApps } from './apps.js';
+import { buildApps, FOLDERS } from './apps.js';
 import { loadBest } from './apps/game.js';
-import { esc, APPLETS, SOCIAL } from './ui.js';
+import { esc, APPLETS, SOCIAL, folderIcon, FOLDER_OPEN } from './ui.js';
 
 // icon size and spacing for each zoom level (rows of icons in the tray)
 const ZOOMS = {
@@ -28,7 +28,11 @@ export class OS {
     this.bottom = bottom;
     this.system = system;
     this.apps = buildApps();
-    this.sel = 0;
+    // folders hold app indices; FOLDERS names them by id
+    this.folders = FOLDERS.map((f) => ({ ...f, apps: f.apps.map((id) => this.apps.findIndex((a) => a.id === id)).filter((i) => i >= 0) }));
+    this.folder = null; // the open folder, or null for the top level
+    this.items = []; // what the tray shows: apps, folders and (in a folder) its open icon
+    this.sel = 0; // an index into items
     this.rows = 2;
     this.state = 'off';
     this.ctl = null;
@@ -144,7 +148,7 @@ export class OS {
       if (i < 0) return;
       // A mouse has already selected the icon by hovering, so its click opens.
       // On touch the first tap selects and the second opens, as on the console.
-      if (i === this.sel) this.launch(i);
+      if (i === this.sel) this.activate(i);
       else this.select(i);
     });
     q('.hm-bar').addEventListener('click', (e) => {
@@ -153,7 +157,7 @@ export class OS {
       if (app) this.launch(this.apps.findIndex((a) => a.id === app.dataset.app));
       else if (zoom) this.setRows(this.rows + Number(zoom.dataset.zoom));
     });
-    q('.hm-open').addEventListener('click', () => this.launch());
+    q('.hm-open').addEventListener('click', () => this.activate());
     const step = () => (ZOOMS[this.rows].tile + ZOOMS[this.rows].gap) * 2;
     q('.hm-arrow-l').addEventListener('click', () => this.scroll.scrollBy({ left: -step(), behavior: 'smooth' }));
     q('.hm-arrow-r').addEventListener('click', () => this.scroll.scrollBy({ left: step(), behavior: 'smooth' }));
@@ -176,22 +180,89 @@ export class OS {
     this.clockTimer = setInterval(tick, 10000);
   }
 
+  // ── folders ────────────────────────────────────────────────────────────────
+  // The tray's entries. At the top level a folder takes the place of its first
+  // app; inside one, the opened folder comes first (it closes the folder), then
+  // what it holds.
+  homeItems() {
+    const app = (i) => ({ kind: 'app', i, ...this.apps[i] });
+    const f = this.folders.find((x) => x.id === this.folder);
+    if (f) {
+      return [
+        { kind: 'close', folder: f, title: f.title, subtitle: 'Close this folder', icon: FOLDER_OPEN },
+        ...f.apps.map(app),
+      ];
+    }
+    const out = [];
+    this.apps.forEach((a, i) => {
+      const holder = this.folders.find((x) => x.apps.includes(i));
+      if (!holder) out.push(app(i));
+      else if (holder.apps[0] === i) {
+        out.push({
+          kind: 'folder',
+          folder: holder,
+          title: holder.title,
+          subtitle: this.folderLine(holder),
+          icon: folderIcon(holder.title),
+        });
+      }
+    });
+    return out;
+  }
+
+  // what's inside, for the upper screen: "Draft Predictor, Draftdle, Clamshell and 7 more"
+  folderLine(f) {
+    const names = f.apps.map((j) => this.apps[j].short || this.apps[j].title);
+    if (names.length <= 4) return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names.join('');
+    return `${names.slice(0, 3).join(', ')} and ${names.length - 3} more`;
+  }
+
+  openFolder(f) {
+    this.folder = f.id;
+    track(`folder/${f.id}`, `Opened the ${f.title} folder`);
+    this.sel = Math.min(1, f.apps.length); // the first thing inside
+    this.setRows(this.rows, { into: true });
+    this.scroll.scrollLeft = 0;
+  }
+
+  closeFolder() {
+    const id = this.folder;
+    this.folder = null;
+    this.items = this.homeItems();
+    this.sel = Math.max(0, this.items.findIndex((e) => e.kind === 'folder' && e.folder.id === id));
+    this.setRows(this.rows, { into: true });
+  }
+
+  // A or a second tap on the selected entry
+  activate(i = this.sel) {
+    const e = this.items[i];
+    if (!e) return;
+    if (e.kind === 'app') this.launch(e.i);
+    else if (e.kind === 'folder') this.openFolder(e.folder);
+    else this.closeFolder();
+  }
+
   // Lay the tray out for a zoom level. Icons fill column by column.
-  setRows(rows) {
+  setRows(rows, { into = false } = {}) {
     this.rows = Math.min(3, Math.max(1, rows));
     const { tile, gap } = ZOOMS[this.rows];
+    this.items = this.homeItems();
+    this.sel = Math.min(this.sel, this.items.length - 1);
     // one spare column of empty slots, and never fewer columns than fill the tray
-    const cols = Math.max(Math.ceil(this.apps.length / this.rows) + 1, Math.ceil((360 + gap) / (tile + gap)));
+    const cols = Math.max(Math.ceil(this.items.length / this.rows) + 1, Math.ceil((360 + gap) / (tile + gap)));
     let html = '';
     for (let i = 0; i < cols * this.rows; i++) {
-      const app = this.apps[i];
-      html += app
-        ? `<div class="hm-tile" data-i="${i}" role="button" aria-label="${esc(app.title)}" style="--accent:${app.color}">
-             <div class="hm-icon">${app.icon}</div>
-           </div>`
-        : '<div class="hm-tile empty"></div>';
+      const e = this.items[i];
+      html += e ? this.tileHTML(e, i) : '<div class="hm-tile empty"></div>';
     }
     this.tray.innerHTML = html;
+    this.tray.classList.toggle('in-folder', !!this.folder);
+    // icons drop in when a folder opens or closes, as on the handheld
+    if (into && !reducedMotion()) {
+      this.tray.classList.remove('into');
+      void this.tray.offsetWidth;
+      this.tray.classList.add('into');
+    }
     this.tray.style.setProperty('--rows', this.rows);
     this.tray.style.setProperty('--tile', `${tile}px`);
     this.tray.style.setProperty('--gap', `${gap}px`);
@@ -201,10 +272,19 @@ export class OS {
     this.select(this.sel, { force: true, reveal: true });
   }
 
+  // one icon in the tray; a folder's is drawn whole, on the folder's own tile
+  tileHTML(e, i) {
+    const cls = e.kind === 'app' ? '' : ' hm-folder';
+    const label = e.kind === 'folder' ? `${e.title} folder` : e.kind === 'close' ? `Close the ${e.title} folder` : e.title;
+    return `<div class="hm-tile${cls}" data-i="${i}" role="button" aria-label="${esc(label)}" style="--accent:${e.color || '#e7dcc0'};--col:${Math.floor(i / this.rows)}">
+             <div class="hm-icon">${e.icon}</div>
+           </div>`;
+  }
+
   select(i, { force = false, reveal = false } = {}) {
     if (i === this.sel && !force) return;
     this.sel = i;
-    const app = this.apps[i];
+    const app = this.items[i];
 
     this.tray.querySelector('.hm-cursor')?.remove();
     const tile = this.tray.querySelector(`.hm-tile[data-i="${i}"]`);
@@ -227,7 +307,7 @@ export class OS {
 
     this.top.querySelector('.hm-banner').innerHTML = `
       <div class="hm-float d3" style="--z:14">
-        <div class="hm-tile" style="--accent:${app.color}"><div class="hm-icon">${app.icon}</div></div>
+        <div class="hm-tile${app.kind === 'app' ? '' : ' hm-folder'}" style="--accent:${app.color || '#e7dcc0'}"><div class="hm-icon">${app.icon}</div></div>
       </div>
       <div class="hm-shadow d3" style="--z:3"></div>
       <div class="hm-title d3" style="--z:6">${esc(app.title)}</div>
@@ -255,10 +335,12 @@ export class OS {
 
   // ── apps ───────────────────────────────────────────────────────────────────
   // launch(i, { instant }) opens app i; instant skips the transition (lab.html).
-  launch(i = this.sel, { instant = false } = {}) {
+  launch(i, { instant = false } = {}) {
     const app = this.apps[i];
     if (!app || this.state === 'busy') return;
-    this.sel = i;
+    // HOME comes back to where the app lives: inside its folder, on its icon
+    this.folder = this.folders.find((f) => f.apps.includes(i))?.id ?? null;
+    this.sel = Math.max(0, this.homeItems().findIndex((e) => e.kind === 'app' && e.i === i));
     this.system.setFocus(true);
     this.leave(() => this.mountApp(app), instant);
   }
@@ -303,7 +385,7 @@ export class OS {
   // Returns false when nothing here wanted the action.
   input(action) {
     if (this.state === 'home') {
-      const n = this.apps.length;
+      const n = this.items.length;
       const r = this.rows;
       const s = this.sel;
       let next = s;
@@ -311,8 +393,11 @@ export class OS {
       else if (action === 'right') next = Math.floor(s / r) < Math.floor((n - 1) / r) ? Math.min(n - 1, s + r) : s;
       else if (action === 'up') next = s % r > 0 ? s - 1 : s;
       else if (action === 'down') next = s % r < r - 1 ? s + 1 : s;
-      else if (action === 'a') this.launch();
-      else if (action === 'b') return false;
+      else if (action === 'a') this.activate();
+      else if (action === 'b') {
+        if (!this.folder) return false;
+        this.closeFolder();
+      }
       if (next !== s && next >= 0 && next < n) this.select(next, { reveal: true });
       return true;
     }

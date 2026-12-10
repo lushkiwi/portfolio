@@ -46,7 +46,8 @@ const splitLabel = (label) => {
 };
 
 export const mountPredictor = (project) => ({ top, bottom, ui }) => {
-  const host = new URL(project.embed).host;
+  // the address without the scheme or a trailing slash: lolpredictor.pro/draftdle
+  const host = (({ host: h, pathname }) => h + pathname.replace(/\/$/, ''))(new URL(project.embed));
   top.classList.add('k-skin-home', 'pr');
   bottom.classList.add('k-skin-home', 'pr');
 

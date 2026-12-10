@@ -30,6 +30,18 @@ export const ICONS = {
   cart: svg('<path d="M3 4h2.5l2.2 10.5a1.5 1.5 0 0 0 1.5 1.2h8.3a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/><circle cx="9.5" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/>'),
   cloud: svg('<path d="M7.5 16H17A3.6 3.6 0 0 0 17.4 9 5.5 5.5 0 0 0 6.8 10.2 3 3 0 0 0 7.5 16z"/><path d="M8.5 19l-1 2M12.5 19l-1 2M16.5 19l-1 2"/>'),
   nodes: svg('<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8.5" r="2.5"/><circle cx="10" cy="18" r="2.5"/><path d="M8.5 6.5l7 1.5M6.8 8.4l2.4 7.2M16.4 10.5l-4.8 5.6"/>'),
+  // Draftdle: a row of guess tiles over the hidden one
+  tiles: svg('<rect x="2.5" y="13" width="5.5" height="5.5" rx="1.2"/><rect x="9.25" y="13" width="5.5" height="5.5" rx="1.2"/><rect x="16" y="13" width="5.5" height="5.5" rx="1.2"/><rect x="7.5" y="3" width="9" height="7.5" rx="1.6"/><path d="M10.6 5.4c.3-.8 1-1.2 1.6-1.2.9 0 1.5.6 1.5 1.3 0 1-1.6 1.2-1.6 2.2"/><path d="M12.1 9.1h.01"/>'),
+  // Clamshell: an open shell
+  shell: svg('<path d="M3 13.5a9 9 0 0 1 18 0z"/><path d="M12 13.5V5.5M12 13.5L7.2 6.6M12 13.5l4.8-6.9M12 13.5L4.6 9.2M12 13.5l7.4-4.3"/><path d="M5 16.5c1.8 2.6 4.3 4 7 4s5.2-1.4 7-4"/>'),
+  // Vision Game Agent: an eye on a pixel grid
+  eye: svg('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><rect x="9.5" y="9.5" width="5" height="5" rx=".6"/><path d="M3 21h3M18 21h3M3 3h3M18 3h3"/>'),
+  // quantdesk: candlesticks
+  candles: svg('<path d="M6 3.5v3M6 15.5v4M12 6v2.5M12 17v3M18 3v3.5M18 13v3"/><rect x="4" y="6.5" width="4" height="9" rx=".8"/><rect x="10" y="8.5" width="4" height="8.5" rx=".8"/><rect x="16" y="6.5" width="4" height="6.5" rx=".8"/>'),
+  // Prediction market bots: odds on a line chart
+  odds: svg('<path d="M3 20.5h18"/><path d="M4 16.5l4.5-5 3.5 3 6.5-8"/><circle cx="18.5" cy="6.5" r="1.6"/><path d="M15 3.5h5.5V9"/>'),
+  // Album Guesser: a record
+  disc: svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.6"/><path d="M12 5.8a6.2 6.2 0 0 1 6.2 6.2M5.8 12A6.2 6.2 0 0 0 12 18.2"/>'),
   digit: svg('<rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="M9 9.4c.4-1.6 1.6-2.4 3-2.4 1.7 0 2.9 1.1 2.9 2.6 0 2.4-3.6 4.4-5.9 7.4h6.2"/>'),
 };
 

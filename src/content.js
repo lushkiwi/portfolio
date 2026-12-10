@@ -77,7 +77,9 @@ export const work = [
 
 // Each project becomes its own app on the home screen.
 // icon: a key of ICONS in src/os/ui.js.
-// embed: a URL to run live on the touch screen (only Draft Predictor has one).
+// embed: a URL to run live on the touch screen, in the console's browser;
+// these also show `stats` on the upper screen.
+// app: the id of an app on this console that the project runs as (Clamshell).
 export const projects = [
   {
     id: 'predictor',
@@ -96,12 +98,52 @@ export const projects = [
     ],
     stack: ['Python', 'LightGBM', 'SHAP', 'FastAPI', 'Docker', 'Railway'],
     links: [
-      { label: 'lolpredictor.pro', url: 'https://lolpredictor.pro' },
+      { label: 'lolpredictor.pro', url: 'https://lolpredictor.pro/predictor/' },
       { label: 'Source on GitHub', url: 'https://github.com/lushkiwi/lol-predicter' },
     ],
-    embed: 'https://lolpredictor.pro',
+    embed: 'https://lolpredictor.pro/predictor/',
     color: '#c89b3c',
     icon: 'draft',
+  },
+  {
+    id: 'draftdle',
+    name: 'Draftdle',
+    short: 'Draftdle',
+    tagline: 'Guess the next champion in a real pro League of Legends draft.',
+    description: [
+      'A daily guessing game. A real draft from the LCK, LPL, LEC, LCS, Worlds, MSI or First Stand is paused before one pick or ban, and you have seven guesses to name the champion.',
+      'Each wrong guess unlocks a hint: the event, the patch and series score, the Fearless state, the rosters, the role, and the champion\'s class and how often it was drafted on that patch. There is one puzzle a day, and an infinite mode with league and year filters.',
+      'The data comes from 5,259 pro games since 2024. A standard-library Python pipeline syncs drafts from GRID\'s esports API, fills older patches and positions from Oracle\'s Elixir, and builds static files for a Vite, React and TypeScript site.',
+    ],
+    stats: [
+      { value: '5,259', label: 'pro games (since 2024)' },
+      { value: '7', label: 'leagues (and events)' },
+      { value: '7', label: 'guesses (hints as you go)' },
+    ],
+    stack: ['TypeScript', 'React', 'Vite', 'Python', 'GRID API', 'Railway'],
+    links: [
+      { label: 'Play on lolpredictor.pro', url: 'https://lolpredictor.pro/draftdle/' },
+      { label: 'Source on GitHub', url: 'https://github.com/lushkiwi/draftdle' },
+    ],
+    embed: 'https://lolpredictor.pro/draftdle/',
+    color: '#0aa5a0',
+    icon: 'tiles',
+  },
+  {
+    id: 'clamshell',
+    name: 'Clamshell',
+    short: 'Clamshell',
+    tagline: 'A 3DS emulator compiled to WebAssembly. It runs the 3DS Player on this console.',
+    description: [
+      'Clamshell runs 3DS games in a web page. You bring your own game: it is read from your disk as it plays and never uploaded, and saves stay in the browser. It is what runs the 3DS Player app on this console.',
+      'The engine is the Azahar emulator compiled to WebAssembly with Emscripten. The emulator runs in a web worker, draws with WebGL2 to an OffscreenCanvas, and uses threads on SharedArrayBuffer, which is why the page has to be cross-origin isolated. Homebrew like Craftus Reloaded runs at a full 60 fps, at 1 to 3 ms of emulator time per frame.',
+      'Before settling on Azahar I also built and benchmarked Panda3DS, which has an ARM-to-WebAssembly JIT. It plays on a 3D model of the console, with keyboard, gamepad and touch input, three save-state slots per game, and saves you can download as a ZIP.',
+    ],
+    stack: ['C++', 'WebAssembly', 'Emscripten', 'WebGL2', 'Web Workers', 'three.js'],
+    app: 'n3ds',
+    links: [{ label: 'Source on GitHub', url: 'https://github.com/lushkiwi/web-3ds' }],
+    color: '#d94862',
+    icon: 'shell',
   },
   {
     id: 'ut-marketplace',
@@ -121,18 +163,52 @@ export const projects = [
     icon: 'cart',
   },
   {
-    id: 'kalshi-weather-bot',
-    name: 'Kalshi Weather Bot',
-    short: 'Weather Bot',
-    tagline: 'Turns weather forecasts into odds and trades Kalshi weather markets.',
+    id: 'vision-agent',
+    name: 'Vision Game Agent',
+    short: 'Vision Agent',
+    tagline: 'A vision model plays Pokémon FireRed from screen pixels alone.',
     description: [
-      'A systematic trading bot for Kalshi weather markets. It converts ensemble forecasts from Open-Meteo and the National Weather Service into probability distributions and compares them with the probabilities the market implies.',
-      'It places a fee-aware trade only when the expected-value edge clears a set threshold. It runs in paper mode by default, and live trading needs several explicit confirmations.',
+      'An agent that plays Pokémon FireRed the way a person would: it captures the emulator window, has a vision-language model (Gemma, on this Mac or through Ollama) read the frame, and presses GBA buttons through the operating system. It gets no game memory, only pixels.',
+      'A planner sets goals and an actor picks each move, with a text scratchpad for memory and a grid drawn over the frame so the model can name tiles. Most of the work went into keeping the model honest: it would invent menus and dialogue that were not on screen, so the harness checks the frame itself (frame differences, a dialogue-box detector, a map it builds from where the player has walked) and tells the model what is really there.',
+      'Its first overnight run took 3,260 steps over 8 hours with no crashes and left the house into Pallet Town at step 1,555. It also defines a scored benchmark ("how far can your model get?") with tiers for how much help the model gets, and 416 tests that run without an emulator or model.',
     ],
-    stack: ['Python', 'Kalshi API', 'Open-Meteo', 'NWS', 'pytest'],
-    links: [{ label: 'Source on GitHub', url: 'https://github.com/lushkiwi/kalshi-weather-bot' }],
+    stack: ['Python', 'Gemma VLM', 'mGBA', 'Quartz', 'pytest'],
+    links: [{ label: 'Source on GitHub', url: 'https://github.com/lushkiwi/vision-game-agent' }],
+    color: '#e0a100',
+    icon: 'eye',
+  },
+  {
+    id: 'quantdesk',
+    name: 'quantdesk',
+    short: 'quantdesk',
+    tagline: 'A swing-trading research desk where AI judges and Python holds the limits.',
+    description: [
+      'A paper-trading desk on Alpaca. Every weekday after the close, Python screens 120 US stocks and ETFs with six published strategies, each walk-forward tested on about ten years of daily bars with an embargo, fees, slippage and a deflated Sharpe ratio that discounts for the parameters tried.',
+      'For each candidate, Gemini writes the case for the trade, Claude Sonnet argues against it, and Claude Opus decides: go, go smaller, or no. The models never write a price, a quantity or an order. Python sizes the trade and enforces hard limits (a daily loss limit, quarter Kelly, at most 1% of equity lost at the stop, and more), and it can only block or shrink a trade.',
+      'Every candidate also gets the same trade with fixed levels and no AI, kept in a shadow book, so the scorecard shows whether the models add anything. It started in late November 2026, so there are not enough closed trades to judge yet.',
+    ],
+    stack: ['Python', 'pandas', 'Alpaca API', 'Gemini', 'Claude', 'pytest'],
+    links: [{ label: 'Source on GitHub', url: 'https://github.com/lushkiwi/quantdesk' }],
+    color: '#2f5bd3',
+    icon: 'candles',
+  },
+  {
+    id: 'prediction-markets',
+    name: 'Prediction Market Bots',
+    short: 'Market Bots',
+    tagline: 'Kalshi bots that hunted for an edge in weather and crypto. Neither found one.',
+    description: [
+      'Two bots for Kalshi, the prediction market. Neither has ever traded real money: both trade in simulation against live prices, to find out whether a strategy has an edge before any money is at risk.',
+      'The weather bot turns ensemble forecasts from Open-Meteo and the National Weather Service into probabilities for each market and records a fee-aware trade when its edge clears a threshold. It runs on Railway every 10 minutes, with results in Supabase Postgres. Its simulated results are negative so far, so it became a tool for finding where the forecast model is wrong.',
+      'The crypto bot shadow-traded the 15-minute "price up?" markets for BTC, ETH, SOL and XRP. A 70-day study first found the market well calibrated, with no mispricing big enough to pay a taker\'s fees. The live test agreed: 2,579 simulated fills and $11,592 staked lost $517.42, and every model-driven strategy lost money while two simple controls that just backed the favourite came out slightly ahead.',
+    ],
+    stack: ['Python', 'Kalshi API', 'Open-Meteo', 'NWS', 'WebSockets', 'Supabase', 'pytest'],
+    links: [
+      { label: 'Weather bot on GitHub', url: 'https://github.com/lushkiwi/weather-bot' },
+      { label: 'Crypto bot on GitHub', url: 'https://github.com/lushkiwi/kalshi-shadow-bot' },
+    ],
     color: '#0ea5e9',
-    icon: 'cloud',
+    icon: 'odds',
   },
   {
     id: 'digital-twin',
@@ -148,6 +224,30 @@ export const projects = [
     links: [{ label: 'Source on GitHub', url: 'https://github.com/lushkiwi/digital-twin-agentic' }],
     color: '#10b981',
     icon: 'nodes',
+  },
+  {
+    id: 'album-guesser',
+    name: 'Album Guesser',
+    short: 'Album Guesser',
+    tagline: 'Name the album from a blurred cover. Each wrong guess shows more of it.',
+    description: [
+      'A music trivia game. You see a blurred album cover and guess the album: a quarter of the cover starts sharp, and each wrong guess reveals another quarter. After three misses, hints give the year, the genres, the artist and then the title as blanks.',
+      'The catalog holds about 3,650 studio albums by 650+ artists, from 1955 to today, with filters for 17 genres, year range and three difficulty levels. About 750 albums are hand-scored for how well known they are; the rest come from Deezer\'s public API, scored by fan count against those, with release years checked against iTunes.',
+      'The next album is picked with weight popularity^k, so the default mode favours albums people recognise. It is a static Vite and React site with no backend.',
+    ],
+    stats: [
+      { value: '3,650', label: 'albums (1955–now)' },
+      { value: '650+', label: 'artists' },
+      { value: '17', label: 'genres' },
+    ],
+    stack: ['React', 'Vite', 'Node', 'Deezer API', 'iTunes'],
+    links: [
+      { label: 'Play at album-guesser.vercel.app', url: 'https://album-guesser.vercel.app' },
+      { label: 'Source on GitHub', url: 'https://github.com/lushkiwi/album-guesser' },
+    ],
+    embed: 'https://album-guesser.vercel.app/',
+    color: '#16a34a',
+    icon: 'disc',
   },
   {
     id: 'mnist',

@@ -145,7 +145,14 @@ export const mountProject = (start) => ({ top, bottom, ui, os }) => {
           <div class="es-slot" data-focus="fan" data-cursor="none" role="button" aria-label="Open the middle entry"></div>
         </div>
         <div class="es-tag"><span></span></div>
-        ${first ? `<a class="es-buy" data-focus="buy" ${ext(first.url)}>${esc(verb(first))}</a>` : ''}
+        ${
+          // a project that runs as an app here (Clamshell) opens it instead
+          p.app
+            ? `<button type="button" class="es-buy" data-focus="play">Play on This Console</button>`
+            : first
+              ? `<a class="es-buy" data-focus="buy" ${ext(first.url)}>${esc(verb(first))}</a>`
+              : ''
+        }
         <button type="button" class="es-small" data-focus="contact">Contact Me</button>`;
 
       const tiles = [...page.querySelectorAll('.es-ftile')];
@@ -211,8 +218,10 @@ export const mountProject = (start) => ({ top, bottom, ui, os }) => {
             if (!swiped) open(fan[fanAt].id);
           } else if (id === 'menu') show('menu');
           else if (id === 'copy') copyLink();
-          else if (id === 'contact') {
-            const i = os.apps.findIndex((a) => a.id === 'contact');
+          else if (id === 'contact' || id === 'play') {
+            const target = id === 'play' ? p.app : 'contact';
+            const i = os.apps.findIndex((a) => a.id === target);
+            if (id === 'play') track(`project/${p.id}/play`, `${p.name}: opened ${os.apps[i]?.title || target}`);
             if (i >= 0) os.launch(i);
           }
           // the blue button is a real link: the browser opens it

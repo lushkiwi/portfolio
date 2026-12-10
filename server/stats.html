@@ -1047,7 +1047,7 @@
             const links = group(`project/${id}/link/`).reduce((n, e) => n + e.count, 0);
             const open = ids(`project/${id}`);
             return {
-              row: [name, ev(`project/${id}`), ev(`project/${id}/details`), ev(`project/${id}/details/end`), ev(`project/${id}/stack`), links + ev(`project/${id}/copy-link`)],
+              row: [name, ev(`project/${id}`), ev(`project/${id}/details`), ev(`project/${id}/details/end`), ev(`project/${id}/stack`), links + ev(`project/${id}/copy-link`) + ev(`project/${id}/play`)],
               ids: open.length ? open : group(`project/${id}/`).map((e) => e.id),
               name,
             };
@@ -1056,7 +1056,7 @@
         parts.push(
           card(
             'Projects',
-            '<b>Viewed</b> the project page, opened <b>Details</b>, read the write-up to the <b>End</b>, opened the <b>Stack</b>, and followed or copied a <b>Link</b>.',
+            '<b>Viewed</b> the project page, opened <b>Details</b>, read the write-up to the <b>End</b>, opened the <b>Stack</b>, and followed or copied a <b>Link</b> (or, for Clamshell, opened the 3DS Player).',
             projects.length
               ? table(
                   ['Project', 'Viewed', 'Details', 'End', 'Stack', 'Link'],

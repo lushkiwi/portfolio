@@ -237,7 +237,9 @@ let lastCall = 0;
 // one call at a time, a little apart: the API allows only a few a second.
 // gcCall(endpoint, { params, method, body, raw, retry }): raw gives
 // { status, buf } instead of parsed JSON; retry: false fails at once on 429
-// (the export's limit is an hour, not a second)
+// (the export's limit is an hour, not a second). A GET that fails with a
+// 404 or a 5xx is tried once more: GoatCounter's API now and then answers a
+// good request with a 404 that's gone a moment later.
 let chain = Promise.resolve();
 function gcCall(endpoint, { params = {}, method = 'GET', body, raw = false, retry = true } = {}) {
   const run = async () => {
@@ -245,6 +247,7 @@ function gcCall(endpoint, { params = {}, method = 'GET', body, raw = false, retr
     if (wait > 0) await pause(wait);
     const q = new URLSearchParams();
     for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') q.set(k, String(v));
+    let again = method === 'GET' && !raw;
     for (let attempt = 0; attempt < 3; attempt++) {
       lastCall = Date.now();
       const r = await fetch(`${API}${endpoint}${q.size ? `?${q}` : ''}`, {
@@ -254,6 +257,14 @@ function gcCall(endpoint, { params = {}, method = 'GET', body, raw = false, retr
       });
       if (r.status === 429 && retry) {
         await pause(1000 * (attempt + 1));
+        continue;
+      }
+      if (!r.ok && again && (r.status === 404 || r.status >= 500)) {
+        again = false;
+        console.error(`GoatCounter ${endpoint}: ${r.status}, trying once more`);
+        await r.body?.cancel().catch(() => {});
+        await pause(1000);
+        attempt--;
         continue;
       }
       if (!r.ok) {

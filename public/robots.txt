@@ -1,0 +1,3 @@
+# The site is welcome in search results; the private stats page isn't.
+User-agent: *
+Disallow: /stats
